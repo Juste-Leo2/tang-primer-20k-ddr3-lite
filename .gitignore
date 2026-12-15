@@ -1,0 +1,45 @@
+# Local toolchains downloaded by setup.bat
+tools/
+tools-v2/
+*.tgz
+*.zip
+
+# Mill build outputs
+out/
+.mill/
+.bsp/
+.metals/
+.idea/
+.vscode/
+
+# Gowin EDA & Open-Source flow outputs
+build_eda/
+build_oss/
+impl/
+
+# Simulation artifacts & traces
+archives/simulation/*.vvp
+archives/sim_tests/gen/
+archives/sim_tests/**/*.vvp
+archives/simulation/_vcd_probe.py
+*.vcd
+
+# All logs and error captures, anywhere in the repo
+*.log
+*.err
+
+# Python cache & local venv
+.venv/
+__pycache__/
+*.py[cod]
+
+# Formal & local scratch
+/formal/
+tb_fast_s23_p0_w-1_k0.bak
+archives/simulation/compare_runs.py
+
+# Third-party vendor simulation models (must be supplied locally, never committed)
+archives/simulation/prim_sim_tb.v
+archives/simulation/ddr3_vanilla.v
+archives/simulation/1024Mb_ddr3_parameters.vh
+archives/simulation/2048Mb_ddr3_parameters.vh
