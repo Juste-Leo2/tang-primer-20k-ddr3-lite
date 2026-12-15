@@ -68,62 +68,59 @@ class Ddr3BurstTest extends AnyFunSuite {
       dut.io.bus.wdata.valid #= false
       dut.io.bus.rdata.ready #= true
 
-      println(s"[SIM BURST ${wordBits}b] Waiting for init_done...")
       dut.clockDomain.waitSamplingWhere(120000)(dut.io.init_done.toBoolean)
       assert(dut.io.init_done.toBoolean, s"Ddr3Burst ($wordBits b) failed to initialize")
-      println(s"[SIM BURST ${wordBits}b] init_done asserted!")
 
-      def waitReady(sig: => Bool, name: String): Unit = {
+      def sendCmd(write: Boolean, addr: Int, count: Int): Unit = {
         var cyc = 0
-        while (!sig.toBoolean && cyc < 10000) {
+        var fired = false
+        while (!fired && cyc < 10000) {
+          dut.io.bus.cmd.valid #= true
+          dut.io.bus.cmd.write #= write
+          dut.io.bus.cmd.addr  #= addr
+          dut.io.bus.cmd.count #= count
+          dut.clockDomain.waitFallingEdge()
+          fired = dut.io.bus.cmd.ready.toBoolean
           dut.clockDomain.waitSampling()
           cyc += 1
         }
-        assert(sig.toBoolean, s"Timeout waiting for $name ($wordBits b)")
+        dut.io.bus.cmd.valid #= false
+        assert(fired, s"Timeout waiting for cmd.ready ($wordBits b)")
       }
 
       def writeWords(addr: Int, words: Seq[BigInt], stallEach: Boolean = false): Unit = {
-        dut.io.bus.cmd.valid #= true
-        dut.io.bus.cmd.write #= true
-        dut.io.bus.cmd.addr  #= addr
-        dut.io.bus.cmd.count #= words.length
-        waitReady(dut.io.bus.cmd.ready, "write cmd.ready")
-        dut.clockDomain.waitSampling()
-        dut.io.bus.cmd.valid #= false
-        for ((w, idx) <- words.zipWithIndex) {
-          if (stallEach) {
-            dut.io.bus.wdata.valid #= false
-            dut.clockDomain.waitSampling(1)
-          }
-          dut.io.bus.wdata.valid   #= true
-          dut.io.bus.wdata.payload #= w
-          waitReady(dut.io.bus.wdata.ready, s"wdata.ready[$idx]")
+        sendCmd(write = true, addr, words.length)
+        var sent = 0
+        var cyc  = 0
+        while (sent < words.length && cyc < 20000) {
+          val canDrive = !stallEach || ((cyc & 1) == 0)
+          dut.io.bus.wdata.valid   #= canDrive
+          dut.io.bus.wdata.payload #= words(sent)
+          dut.clockDomain.waitFallingEdge()
+          val fired = canDrive && dut.io.bus.wdata.ready.toBoolean
           dut.clockDomain.waitSampling()
+          if (fired) sent += 1
+          cyc += 1
         }
         dut.io.bus.wdata.valid #= false
+        assert(sent == words.length, s"Timeout writing word $sent/${words.length} ($wordBits b)")
       }
 
       def readWords(addr: Int, count: Int, slowSink: Boolean = false): Seq[BigInt] = {
-        dut.io.bus.rdata.ready #= !slowSink
-        dut.io.bus.cmd.valid   #= true
-        dut.io.bus.cmd.write   #= false
-        dut.io.bus.cmd.addr    #= addr
-        dut.io.bus.cmd.count   #= count
-        waitReady(dut.io.bus.cmd.ready, "read cmd.ready")
-        dut.clockDomain.waitSampling()
-        dut.io.bus.cmd.valid   #= false
+        dut.io.bus.rdata.ready #= false
+        sendCmd(write = false, addr, count)
 
         val out = scala.collection.mutable.ArrayBuffer[BigInt]()
-        var timeout = 0
-        while (out.length < count && timeout < 5000) {
-          if (slowSink) {
-            dut.io.bus.rdata.ready #= ((timeout % 3) == 0)
-          }
+        var cyc = 0
+        while (out.length < count && cyc < 20000) {
+          val sinkReady = !slowSink || ((cyc % 3) == 0)
+          dut.io.bus.rdata.ready #= sinkReady
+          dut.clockDomain.waitFallingEdge()
+          val fired = dut.io.bus.rdata.valid.toBoolean && sinkReady
+          val v     = if (fired) dut.io.bus.rdata.payload.toBigInt else BigInt(0)
           dut.clockDomain.waitSampling()
-          if (dut.io.bus.rdata.valid.toBoolean && dut.io.bus.rdata.ready.toBoolean) {
-            out += dut.io.bus.rdata.payload.toBigInt
-          }
-          timeout += 1
+          if (fired) out += v
+          cyc += 1
         }
         dut.io.bus.rdata.ready #= true
         assert(out.length == count, s"Timeout reading $count words ($wordBits b): got ${out.length}")

@@ -2,7 +2,7 @@
 """Plug-and-play PC <-> Tang Primer 20K DDR3 demo over UART (pyserial):
 1. Optional --flash using the prebuilt demo/Ddr3UartDemoTop_oss.fs (default, --oss) or Ddr3UartDemoTop_ide.fs (--ide)
 2. RGB image + text round-trip verified in physical DDR3 and displayed in terminal
-3. Live AXI4 DDR3 throughput graph (MB/s + peaks) sampled from FPGA cycle counters
+3. Live DDR3 burst throughput graph (MB/s + peaks) sampled from FPGA cycle counters
 
 Run with the prepared virtualenv:
     .venv\\Scripts\\python.exe demo\\demo_ddr3.py --flash --port COM8
@@ -91,7 +91,7 @@ def read_ddr3(ser: serial.Serial, addr: int, length: int) -> bytes:
 
 
 def bench_ddr3(ser: serial.Serial, bursts: int = 8) -> tuple[float, float]:
-    """Run (bursts * 2 KiB) AXI4 write+read benchmark on FPGA and return (wr_mbs, rd_mbs)."""
+    """Run (bursts * 2 KiB) DDR3 burst write+read benchmark on FPGA and return (wr_mbs, rd_mbs)."""
     ser.write(b"B" + bytes([bursts - 1]))
     status, wr_cyc, rd_cyc = struct.unpack("<cII", read_exact(ser, 9))
     if status != b"K":
@@ -119,7 +119,7 @@ def bench_matrix(
 
 
 def _print_matrix(ser: serial.Serial, title: str, cases: list[tuple[str, int, int, bool, bool]], runs: int, pipelined: bool) -> None:
-    print(f"\n{title} (64-bit AXI4 @ 75.94 MHz, avg over {runs} runs/row, data verified):")
+    print(f"\n{title} (64-bit Burst @ 75.94 MHz, avg over {runs} runs/row, data verified):")
     print(f"  {'Workload':<44} | {'WR avg (peak)':>15} | {'RD avg (peak)':>15} | {'Comb avg':>8}")
     print("  " + "-" * 93)
     for label, bursts, beats, mixed, row_stride in cases:
@@ -176,7 +176,7 @@ def run_workload_suite(ser: serial.Serial, runs: int = 100, pipe_only: bool = Fa
     if pipe_only:
         return
 
-    print(f"\nScalar / Cache-Line AXI4 Latency (avg over {runs * 64} txns @ 75.94 MHz):")
+    print(f"\nScalar / Cache-Line Burst Latency (avg over {runs * 64} txns @ 75.94 MHz):")
     print(f"  {'Transaction (AW->B / AR->RLAST)':<42} | {'WR avg (min)':>16} | {'RD avg (min)':>16}")
     print("  " + "-" * 82)
     lat_cases = [
@@ -291,7 +291,7 @@ def main() -> int:
             run_workload_suite(ser, runs=args.runs, pipe_only=args.pipe_only)
             return 0
 
-        msg = b"Hello Tang Primer 20K DDR3! AXI4 64-bit round-trip OK."
+        msg = b"Hello Tang Primer 20K DDR3! Burst 64-bit round-trip OK."
         write_ddr3(ser, 0x00001000, msg)
 
         img = make_demo_image(32, 16)
@@ -305,7 +305,7 @@ def main() -> int:
         assert got_msg == msg, "Message mismatch!"
         print(f"[OK] Persistence @ 0x00001000: {got_msg.decode()}")
 
-        print(f"\nLive AXI4 DDR3 throughput ({args.bursts * 2} KiB bursts, {args.samples} samples):")
+        print(f"\nLive DDR3 burst throughput ({args.bursts * 2} KiB bursts, {args.samples} samples):")
         wr_hist, rd_hist = deque(maxlen=28), deque(maxlen=28)
         wr_peak = rd_peak = 0.0
         tty = sys.stdout.isatty()
