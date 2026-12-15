@@ -45,11 +45,12 @@ class Ddr3BurstBridge(
   val rFifo = new StreamFifo(Bits(coreW bits), rdFifoDepth, forFMax = true)
   rFifo.io.push.valid   := io.rsp.valid
   rFifo.io.push.payload := io.rsp.rdata
+  val rPop = rFifo.io.pop.m2sPipe()
 
   val cntW       = log2Up(rdFifoDepth + 1)
   val rdInFlight = Reg(UInt(cntW bits)) init(0)
   val rdIssued   = outReq.fire && !outReq.write
-  val rdRetired  = rFifo.io.pop.fire
+  val rdRetired  = rPop.fire
   rdInFlight := rdInFlight + rdIssued.asUInt.resize(cntW) - rdRetired.asUInt.resized
 
   object S extends SpinalEnum {
@@ -74,7 +75,7 @@ class Ddr3BurstBridge(
     val addrReg = Reg(UInt(config.addrWidth bits)) init(0)
     val remReg  = Reg(UInt(burstConfig.countBits bits)) init(0)
 
-    io.bus.rdata <> rFifo.io.pop
+    io.bus.rdata <> rPop
 
     switch(state) {
       is(S.IDLE) {
@@ -145,16 +146,16 @@ class Ddr3BurstBridge(
     val rDrainActive = RegInit(False)
     val rCurPhase    = Reg(UInt(phaseBits bits)) init(0)
     val curRSlice    = rDrainActive ? rCurPhase | rMetaFifo.io.pop.payload.firstBeat
-    val rSlices      = rFifo.io.pop.payload.subdivideIn(beatsPerBlock slices)
+    val rSlices      = rPop.payload.subdivideIn(beatsPerBlock slices)
 
-    io.bus.rdata.valid   := rFifo.io.pop.valid && rMetaFifo.io.pop.valid
+    io.bus.rdata.valid   := rPop.valid && rMetaFifo.io.pop.valid
     io.bus.rdata.payload := rSlices(curRSlice)
-    rFifo.io.pop.ready     := False
+    rPop.ready             := False
     rMetaFifo.io.pop.ready := False
 
     when(io.bus.rdata.fire) {
       when(curRSlice === rMetaFifo.io.pop.payload.lastBeat) {
-        rFifo.io.pop.ready     := True
+        rPop.ready             := True
         rMetaFifo.io.pop.ready := True
         rDrainActive           := False
       } otherwise {
@@ -246,19 +247,19 @@ class Ddr3BurstBridge(
     val rSubIdx  = Reg(UInt(subBits bits)) init(0)
 
     val isLastRSub = (rSubIdx === (blocksPerWord - 1))
-    io.bus.rdata.valid   := rFifo.io.pop.valid && isLastRSub
-    rFifo.io.pop.ready   := !isLastRSub || io.bus.rdata.ready
+    io.bus.rdata.valid   := rPop.valid && isLastRSub
+    rPop.ready           := !isLastRSub || io.bus.rdata.ready
     val assembledRWord   = Vec(Bits(coreW bits), blocksPerWord)
     for (i <- 0 until blocksPerWord) {
-      assembledRWord(i) := (if (i == blocksPerWord - 1) rFifo.io.pop.payload else rWordBuf(i))
+      assembledRWord(i) := (if (i == blocksPerWord - 1) rPop.payload else rWordBuf(i))
     }
     io.bus.rdata.payload := assembledRWord.asBits
 
-    when(rFifo.io.pop.fire) {
+    when(rPop.fire) {
       when(isLastRSub) {
         rSubIdx := 0
       } otherwise {
-        rWordBuf(rSubIdx) := rFifo.io.pop.payload
+        rWordBuf(rSubIdx) := rPop.payload
         rSubIdx := rSubIdx + 1
       }
     }

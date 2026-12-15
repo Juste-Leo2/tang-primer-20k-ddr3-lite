@@ -1,7 +1,7 @@
 // Generator : SpinalHDL v1.15.0    git head : 05a01af3d3345aa0afcaad8e0186dde13a359db2
 // Component : Ddr3TesterTop
-// Git hash  : e2a4a0e6166933a4c170b069387de7292fc35c1e
-// Date      : 16/12/2026, 00:21:16
+// Git hash  : d3b5f17c52d6500777d3345f253c463b20597fc9
+// Date      : 16/12/2026, 00:26:08
 
 `timescale 1ns/1ps
 
@@ -4431,6 +4431,7 @@ module Ddr3BurstBridge (
   localparam S_WRITE = 2'd1;
   localparam S_READ = 2'd2;
 
+  reg                 rFifo_io_pop_ready;
   wire                rFifo_io_push_ready;
   wire                rFifo_io_pop_valid;
   wire       [127:0]  rFifo_io_pop_payload;
@@ -4470,18 +4471,24 @@ module Ddr3BurstBridge (
   reg        [127:0]  outReq_s2mPipe_rData_wdata;
   reg        [15:0]   outReq_s2mPipe_rData_wstrb;
   wire                when_Stream_l477;
+  wire                rPop_valid;
+  wire                rPop_ready;
+  wire       [127:0]  rPop_payload;
+  reg                 rFifo_io_pop_rValid;
+  reg        [127:0]  rFifo_io_pop_rData;
+  wire                when_Stream_l477_1;
   reg        [5:0]    rdInFlight;
   wire                outReq_fire;
   wire                rdIssued;
   wire                rdRetired;
   reg        [1:0]    state;
   reg        [26:0]   _zz_outReq_payload_addr;
-  reg        [15:0]   _zz_when_Ddr3BurstBridge_l98;
+  reg        [15:0]   _zz_when_Ddr3BurstBridge_l99;
   wire                io_bus_cmd_fire;
-  wire                when_Ddr3BurstBridge_l81;
+  wire                when_Ddr3BurstBridge_l82;
   wire       [1:0]    _zz_state;
-  wire                when_Ddr3BurstBridge_l98;
-  wire                when_Ddr3BurstBridge_l112;
+  wire                when_Ddr3BurstBridge_l99;
+  wire                when_Ddr3BurstBridge_l113;
   `ifndef SYNTHESIS
   reg [39:0] state_string;
   reg [39:0] _zz_state_string;
@@ -4498,7 +4505,7 @@ module Ddr3BurstBridge (
     .io_push_ready   (rFifo_io_push_ready        ), //o
     .io_push_payload (io_rsp_payload_rdata[127:0]), //i
     .io_pop_valid    (rFifo_io_pop_valid         ), //o
-    .io_pop_ready    (io_bus_rdata_ready         ), //i
+    .io_pop_ready    (rFifo_io_pop_ready         ), //i
     .io_pop_payload  (rFifo_io_pop_payload[127:0]), //o
     .io_flush        (1'b0                       ), //i
     .io_occupancy    (rFifo_io_occupancy[5:0]    ), //o
@@ -4550,9 +4557,19 @@ module Ddr3BurstBridge (
   assign io_req_payload_addr = outReq_s2mPipe_m2sPipe_payload_addr;
   assign io_req_payload_wdata = outReq_s2mPipe_m2sPipe_payload_wdata;
   assign io_req_payload_wstrb = outReq_s2mPipe_m2sPipe_payload_wstrb;
+  always @(*) begin
+    rFifo_io_pop_ready = rPop_ready;
+    if(when_Stream_l477_1) begin
+      rFifo_io_pop_ready = 1'b1;
+    end
+  end
+
+  assign when_Stream_l477_1 = (! rPop_valid);
+  assign rPop_valid = rFifo_io_pop_rValid;
+  assign rPop_payload = rFifo_io_pop_rData;
   assign outReq_fire = (outReq_valid && outReq_ready);
   assign rdIssued = (outReq_fire && (! outReq_payload_write));
-  assign rdRetired = (rFifo_io_pop_valid && io_bus_rdata_ready);
+  assign rdRetired = (rPop_valid && rPop_ready);
   assign io_busy = (state != S_IDLE);
   assign io_bus_cmd_ready = ((state == S_IDLE) && io_init_done);
   always @(*) begin
@@ -4624,21 +4641,23 @@ module Ddr3BurstBridge (
   end
 
   assign outReq_payload_wstrb = 16'hffff;
-  assign io_bus_rdata_valid = rFifo_io_pop_valid;
-  assign io_bus_rdata_payload = rFifo_io_pop_payload;
+  assign io_bus_rdata_valid = rPop_valid;
+  assign rPop_ready = io_bus_rdata_ready;
+  assign io_bus_rdata_payload = rPop_payload;
   assign io_bus_cmd_fire = (io_bus_cmd_valid && io_bus_cmd_ready);
-  assign when_Ddr3BurstBridge_l81 = (io_bus_cmd_fire && (io_bus_cmd_payload_count != 16'h0));
+  assign when_Ddr3BurstBridge_l82 = (io_bus_cmd_fire && (io_bus_cmd_payload_count != 16'h0));
   assign _zz_state = (io_bus_cmd_payload_write ? S_WRITE : S_READ);
-  assign when_Ddr3BurstBridge_l98 = (_zz_when_Ddr3BurstBridge_l98 == 16'h0001);
-  assign when_Ddr3BurstBridge_l112 = (_zz_when_Ddr3BurstBridge_l98 == 16'h0001);
+  assign when_Ddr3BurstBridge_l99 = (_zz_when_Ddr3BurstBridge_l99 == 16'h0001);
+  assign when_Ddr3BurstBridge_l113 = (_zz_when_Ddr3BurstBridge_l99 == 16'h0001);
   always @(posedge io_pclk or posedge _zz_1) begin
     if(_zz_1) begin
       outReq_rValidN <= 1'b1;
       outReq_s2mPipe_rValid <= 1'b0;
+      rFifo_io_pop_rValid <= 1'b0;
       rdInFlight <= 6'h0;
       state <= S_IDLE;
       _zz_outReq_payload_addr <= 27'h0;
-      _zz_when_Ddr3BurstBridge_l98 <= 16'h0;
+      _zz_when_Ddr3BurstBridge_l99 <= 16'h0;
     end else begin
       if(outReq_valid) begin
         outReq_rValidN <= 1'b0;
@@ -4649,20 +4668,23 @@ module Ddr3BurstBridge (
       if(outReq_s2mPipe_ready) begin
         outReq_s2mPipe_rValid <= outReq_s2mPipe_valid;
       end
+      if(rFifo_io_pop_ready) begin
+        rFifo_io_pop_rValid <= rFifo_io_pop_valid;
+      end
       rdInFlight <= (_zz_rdInFlight - _zz_rdInFlight_3);
       case(state)
         S_IDLE : begin
-          if(when_Ddr3BurstBridge_l81) begin
+          if(when_Ddr3BurstBridge_l82) begin
             _zz_outReq_payload_addr <= io_bus_cmd_payload_addr;
-            _zz_when_Ddr3BurstBridge_l98 <= io_bus_cmd_payload_count;
+            _zz_when_Ddr3BurstBridge_l99 <= io_bus_cmd_payload_count;
             state <= _zz_state;
           end
         end
         S_WRITE : begin
           if(outReq_fire) begin
             _zz_outReq_payload_addr <= (_zz_outReq_payload_addr + 27'h0000001);
-            _zz_when_Ddr3BurstBridge_l98 <= (_zz_when_Ddr3BurstBridge_l98 - 16'h0001);
-            if(when_Ddr3BurstBridge_l98) begin
+            _zz_when_Ddr3BurstBridge_l99 <= (_zz_when_Ddr3BurstBridge_l99 - 16'h0001);
+            if(when_Ddr3BurstBridge_l99) begin
               state <= S_IDLE;
             end
           end
@@ -4670,8 +4692,8 @@ module Ddr3BurstBridge (
         default : begin
           if(outReq_fire) begin
             _zz_outReq_payload_addr <= (_zz_outReq_payload_addr + 27'h0000001);
-            _zz_when_Ddr3BurstBridge_l98 <= (_zz_when_Ddr3BurstBridge_l98 - 16'h0001);
-            if(when_Ddr3BurstBridge_l112) begin
+            _zz_when_Ddr3BurstBridge_l99 <= (_zz_when_Ddr3BurstBridge_l99 - 16'h0001);
+            if(when_Ddr3BurstBridge_l113) begin
               state <= S_IDLE;
             end
           end
@@ -4692,6 +4714,9 @@ module Ddr3BurstBridge (
       outReq_s2mPipe_rData_addr <= outReq_s2mPipe_payload_addr;
       outReq_s2mPipe_rData_wdata <= outReq_s2mPipe_payload_wdata;
       outReq_s2mPipe_rData_wstrb <= outReq_s2mPipe_payload_wstrb;
+    end
+    if(rFifo_io_pop_ready) begin
+      rFifo_io_pop_rData <= rFifo_io_pop_payload;
     end
   end
 
