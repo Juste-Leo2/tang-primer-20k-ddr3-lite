@@ -42,7 +42,7 @@ class Ddr3BurstBridge(
   val outReq = Stream(Ddr3Req(config))
   outReq.s2mPipe().m2sPipe() <> io.req
 
-  val rFifo = new DistLowLatencyFifo(Bits(coreW bits), rdFifoDepth)
+  val rFifo = new StreamFifo(Bits(coreW bits), rdFifoDepth, forFMax = true)
   rFifo.io.push.valid   := io.rsp.valid
   rFifo.io.push.payload := io.rsp.rdata
 

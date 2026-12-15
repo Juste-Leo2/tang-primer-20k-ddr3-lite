@@ -12,6 +12,7 @@ import argparse
 import ctypes
 from ctypes import wintypes
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -19,14 +20,25 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent
 DEFAULT_FS = REPO / "build_eda" / "impl" / "pnr" / "Ddr3TesterTop.fs"
-OSS_BIN = REPO / "tools" / "oss-cad-suite" / "bin"
-OSS_LIB = REPO / "tools" / "oss-cad-suite" / "lib"
-OPENFPGA_EXE = OSS_BIN / "openFPGALoader.exe"
 
 
-def build_eda_env() -> dict:
+def find_openfpgaloader() -> Path | None:
+    candidates = [
+        REPO / "tools" / "oss-cad-suite" / "bin" / "openFPGALoader.exe",
+        Path.home() / ".spinalml_tools" / "oss-cad-suite" / "bin" / "openFPGALoader.exe",
+    ]
+    for cand in candidates:
+        if cand.exists():
+            return cand
+    found = shutil.which("openFPGALoader") or shutil.which("openFPGALoader.exe")
+    return Path(found) if found else None
+
+
+def build_eda_env(ofl_exe: Path) -> dict:
     env = os.environ.copy()
-    extra = [str(OSS_BIN), str(OSS_LIB)]
+    bin_dir = ofl_exe.parent
+    lib_dir = bin_dir.parent / "lib"
+    extra = [str(bin_dir)] + ([str(lib_dir)] if lib_dir.exists() else [])
     env["PATH"] = os.pathsep.join(extra) + os.pathsep + env.get("PATH", "")
     return env
 
@@ -172,8 +184,12 @@ def run_build(skip_compile: bool) -> int:
 
 
 def flash_fpga(fs_path: Path, board: str, spi_flash: bool) -> int:
-    if not OPENFPGA_EXE.exists():
-        print(f"[flash] ERROR: openFPGALoader not found at {OPENFPGA_EXE}", file=sys.stderr)
+    ofl_exe = find_openfpgaloader()
+    if ofl_exe is None:
+        print(
+            "[flash] ERROR: openFPGALoader not found (checked tools/oss-cad-suite, ~/.spinalml_tools/oss-cad-suite, PATH)",
+            file=sys.stderr,
+        )
         return 1
     if not fs_path.exists():
         print(f"[flash] ERROR: bitstream not found at {fs_path}", file=sys.stderr)
@@ -181,10 +197,10 @@ def flash_fpga(fs_path: Path, board: str, spi_flash: bool) -> int:
 
     mode_flag = "-f" if spi_flash else "-m"
     mode_name = "SPI Flash (-f)" if spi_flash else "SRAM (-m)"
-    cmd = [str(OPENFPGA_EXE), "-b", board, mode_flag, str(fs_path)]
+    cmd = [str(ofl_exe), "-b", board, mode_flag, str(fs_path)]
     print(f"[flash] {mode_name}: {fs_path.name} ({fs_path.stat().st_size // 1024} KiB)", flush=True)
     t0 = time.monotonic()
-    rc = subprocess.run(cmd, cwd=str(REPO), env=build_eda_env()).returncode
+    rc = subprocess.run(cmd, cwd=str(REPO), env=build_eda_env(ofl_exe)).returncode
     dt = time.monotonic() - t0
     if rc == 0:
         print(f"[flash] OK in {dt:.2f}s", flush=True)

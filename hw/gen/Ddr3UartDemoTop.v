@@ -1,7 +1,7 @@
 // Generator : SpinalHDL v1.15.0    git head : 05a01af3d3345aa0afcaad8e0186dde13a359db2
 // Component : Ddr3UartDemoTop
-// Git hash  : c7bf60fa35a9d401a2301a89ed7fec2190ed9599
-// Date      : 16/12/2026, 00:02:14
+// Git hash  : e2a4a0e6166933a4c170b069387de7292fc35c1e
+// Date      : 16/12/2026, 00:21:17
 
 `timescale 1ns/1ps
 
@@ -1903,6 +1903,7 @@ module Ddr3BurstBridge (
   wire                rFifo_io_pop_valid;
   wire       [127:0]  rFifo_io_pop_payload;
   wire       [5:0]    rFifo_io_occupancy;
+  wire       [5:0]    rFifo_io_availability;
   wire       [5:0]    _zz_rdInFlight;
   wire       [5:0]    _zz_rdInFlight_1;
   wire       [0:0]    _zz_rdInFlight_2;
@@ -1960,14 +1961,16 @@ module Ddr3BurstBridge (
   assign _zz_rdInFlight_1 = {5'd0, _zz_rdInFlight_2};
   assign _zz_rdInFlight_4 = rdRetired;
   assign _zz_rdInFlight_3 = {5'd0, _zz_rdInFlight_4};
-  DistLowLatencyFifo rFifo (
+  StreamFifo rFifo (
     .io_push_valid   (io_rsp_valid               ), //i
     .io_push_ready   (rFifo_io_push_ready        ), //o
     .io_push_payload (io_rsp_payload_rdata[127:0]), //i
     .io_pop_valid    (rFifo_io_pop_valid         ), //o
     .io_pop_ready    (io_bus_rdata_ready         ), //i
     .io_pop_payload  (rFifo_io_pop_payload[127:0]), //o
+    .io_flush        (1'b0                       ), //i
     .io_occupancy    (rFifo_io_occupancy[5:0]    ), //o
+    .io_availability (rFifo_io_availability[5:0] ), //o
     .io_pclk         (io_pclk                    ), //i
     ._zz_4           (_zz_1                      )  //i
   );
@@ -7751,86 +7754,232 @@ module Ddr3ControllerCore (
 
 endmodule
 
-module DistLowLatencyFifo (
+module StreamFifo (
   input  wire          io_push_valid,
   output wire          io_push_ready,
   input  wire [127:0]  io_push_payload,
   output wire          io_pop_valid,
   input  wire          io_pop_ready,
   output wire [127:0]  io_pop_payload,
+  input  wire          io_flush,
   output wire [5:0]    io_occupancy,
+  output wire [5:0]    io_availability,
   input  wire          io_pclk,
   input  wire          _zz_4
 );
 
-  wire       [127:0]  ram_spinal_port0;
+  reg        [127:0]  logic_ram_spinal_port1;
   reg                 _zz_1;
-  reg        [4:0]    pushPtr;
-  reg        [4:0]    popPtr;
-  reg                 emptyReg;
-  reg                 fullReg;
-  reg        [5:0]    occupancyReg;
-  wire                pushFire;
-  wire                popFire;
-  wire                when_DistLowLatencyFifo_l44;
-  wire                when_DistLowLatencyFifo_l47;
-  wire                when_DistLowLatencyFifo_l53;
-  wire                when_DistLowLatencyFifo_l50;
-  (* syn_ramstyle = "distributed" , ram_style = "distributed" *) reg [127:0] ram [0:31];
+  wire                logic_ptr_doPush;
+  wire                logic_ptr_doPop;
+  wire                logic_ptr_full;
+  wire                logic_ptr_empty;
+  reg        [5:0]    logic_ptr_push;
+  reg        [5:0]    logic_ptr_pop;
+  wire       [5:0]    logic_ptr_occupancy;
+  wire       [5:0]    logic_ptr_popOnIo;
+  wire                when_Stream_l1557;
+  reg                 logic_ptr_wentUp;
+  wire                logic_ptr_arb_fmax_emptyTracker_incr;
+  wire                logic_ptr_arb_fmax_emptyTracker_decr;
+  reg        [5:0]    logic_ptr_arb_fmax_emptyTracker_value;
+  (* keep , syn_keep *) wire       [5:0]    logic_ptr_arb_fmax_emptyTracker_plusOne /* synthesis syn_keep = 1 */ ;
+  (* keep , syn_keep *) wire       [5:0]    logic_ptr_arb_fmax_emptyTracker_minusOne /* synthesis syn_keep = 1 */ ;
+  wire                when_Stream_l1511;
+  wire                logic_ptr_arb_fmax_fullTracker_incr;
+  wire                logic_ptr_arb_fmax_fullTracker_decr;
+  reg        [5:0]    logic_ptr_arb_fmax_fullTracker_value;
+  (* keep , syn_keep *) wire       [5:0]    logic_ptr_arb_fmax_fullTracker_plusOne /* synthesis syn_keep = 1 */ ;
+  (* keep , syn_keep *) wire       [5:0]    logic_ptr_arb_fmax_fullTracker_minusOne /* synthesis syn_keep = 1 */ ;
+  wire                when_Stream_l1511_1;
+  wire                io_push_fire;
+  wire                io_pop_fire;
+  wire                logic_ptr_fmax_incr;
+  wire                logic_ptr_fmax_decr;
+  reg        [5:0]    logic_ptr_fmax_value;
+  (* keep , syn_keep *) wire       [5:0]    logic_ptr_fmax_plusOne /* synthesis syn_keep = 1 */ ;
+  (* keep , syn_keep *) wire       [5:0]    logic_ptr_fmax_minusOne /* synthesis syn_keep = 1 */ ;
+  wire                when_Stream_l1511_2;
+  wire                logic_push_onRam_write_valid;
+  wire       [4:0]    logic_push_onRam_write_payload_address;
+  wire       [127:0]  logic_push_onRam_write_payload_data;
+  wire                logic_pop_addressGen_valid;
+  reg                 logic_pop_addressGen_ready;
+  wire       [4:0]    logic_pop_addressGen_payload;
+  wire                logic_pop_addressGen_fire;
+  wire                logic_pop_sync_readArbitration_valid;
+  wire                logic_pop_sync_readArbitration_ready;
+  wire       [4:0]    logic_pop_sync_readArbitration_payload;
+  reg                 logic_pop_addressGen_rValid;
+  reg        [4:0]    logic_pop_addressGen_rData;
+  wire                when_Stream_l477;
+  wire                logic_pop_sync_readPort_cmd_valid;
+  wire       [4:0]    logic_pop_sync_readPort_cmd_payload;
+  wire       [127:0]  logic_pop_sync_readPort_rsp;
+  wire                logic_pop_addressGen_toFlowFire_valid;
+  wire       [4:0]    logic_pop_addressGen_toFlowFire_payload;
+  wire                logic_pop_sync_readArbitration_translated_valid;
+  wire                logic_pop_sync_readArbitration_translated_ready;
+  wire       [127:0]  logic_pop_sync_readArbitration_translated_payload;
+  wire                logic_pop_sync_readArbitration_fire;
+  reg        [5:0]    logic_pop_sync_popReg;
+  wire                logic_fmaxAvail_incr;
+  wire                logic_fmaxAvail_decr;
+  reg        [5:0]    logic_fmaxAvail_value;
+  (* keep , syn_keep *) wire       [5:0]    logic_fmaxAvail_plusOne /* synthesis syn_keep = 1 */ ;
+  (* keep , syn_keep *) wire       [5:0]    logic_fmaxAvail_minusOne /* synthesis syn_keep = 1 */ ;
+  wire                when_Stream_l1511_3;
+  reg [127:0] logic_ram [0:31];
 
-  assign ram_spinal_port0 = ram[popPtr];
   always @(posedge io_pclk) begin
     if(_zz_1) begin
-      ram[pushPtr] <= io_push_payload;
+      logic_ram[logic_push_onRam_write_payload_address] <= logic_push_onRam_write_payload_data;
+    end
+  end
+
+  always @(posedge io_pclk) begin
+    if(logic_pop_sync_readPort_cmd_valid) begin
+      logic_ram_spinal_port1 <= logic_ram[logic_pop_sync_readPort_cmd_payload];
     end
   end
 
   always @(*) begin
     _zz_1 = 1'b0;
-    if(pushFire) begin
+    if(logic_push_onRam_write_valid) begin
       _zz_1 = 1'b1;
     end
   end
 
-  assign io_push_ready = (! fullReg);
-  assign io_pop_valid = (! emptyReg);
-  assign io_pop_payload = ram_spinal_port0;
-  assign io_occupancy = occupancyReg;
-  assign pushFire = (io_push_valid && io_push_ready);
-  assign popFire = (io_pop_valid && io_pop_ready);
-  assign when_DistLowLatencyFifo_l44 = (pushFire && (! popFire));
-  assign when_DistLowLatencyFifo_l47 = (occupancyReg == 6'h1f);
-  assign when_DistLowLatencyFifo_l53 = (occupancyReg == 6'h01);
-  assign when_DistLowLatencyFifo_l50 = ((! pushFire) && popFire);
+  assign when_Stream_l1557 = (logic_ptr_doPush != logic_ptr_doPop);
+  assign logic_ptr_arb_fmax_emptyTracker_plusOne = (logic_ptr_arb_fmax_emptyTracker_value + 6'h01);
+  assign logic_ptr_arb_fmax_emptyTracker_minusOne = (logic_ptr_arb_fmax_emptyTracker_value - 6'h01);
+  assign when_Stream_l1511 = (logic_ptr_arb_fmax_emptyTracker_incr != logic_ptr_arb_fmax_emptyTracker_decr);
+  assign logic_ptr_arb_fmax_emptyTracker_incr = logic_ptr_doPop;
+  assign logic_ptr_arb_fmax_emptyTracker_decr = logic_ptr_doPush;
+  assign logic_ptr_empty = logic_ptr_arb_fmax_emptyTracker_value[5];
+  assign logic_ptr_arb_fmax_fullTracker_plusOne = (logic_ptr_arb_fmax_fullTracker_value + 6'h01);
+  assign logic_ptr_arb_fmax_fullTracker_minusOne = (logic_ptr_arb_fmax_fullTracker_value - 6'h01);
+  assign when_Stream_l1511_1 = (logic_ptr_arb_fmax_fullTracker_incr != logic_ptr_arb_fmax_fullTracker_decr);
+  assign io_push_fire = (io_push_valid && io_push_ready);
+  assign logic_ptr_arb_fmax_fullTracker_incr = io_push_fire;
+  assign io_pop_fire = (io_pop_valid && io_pop_ready);
+  assign logic_ptr_arb_fmax_fullTracker_decr = io_pop_fire;
+  assign logic_ptr_full = logic_ptr_arb_fmax_fullTracker_value[5];
+  assign logic_ptr_fmax_plusOne = (logic_ptr_fmax_value + 6'h01);
+  assign logic_ptr_fmax_minusOne = (logic_ptr_fmax_value - 6'h01);
+  assign when_Stream_l1511_2 = (logic_ptr_fmax_incr != logic_ptr_fmax_decr);
+  assign logic_ptr_fmax_incr = io_push_fire;
+  assign logic_ptr_fmax_decr = io_pop_fire;
+  assign logic_ptr_occupancy = logic_ptr_fmax_value;
+  assign io_push_ready = (! logic_ptr_full);
+  assign logic_ptr_doPush = io_push_fire;
+  assign logic_push_onRam_write_valid = io_push_fire;
+  assign logic_push_onRam_write_payload_address = logic_ptr_push[4:0];
+  assign logic_push_onRam_write_payload_data = io_push_payload;
+  assign logic_pop_addressGen_valid = (! logic_ptr_empty);
+  assign logic_pop_addressGen_payload = logic_ptr_pop[4:0];
+  assign logic_pop_addressGen_fire = (logic_pop_addressGen_valid && logic_pop_addressGen_ready);
+  assign logic_ptr_doPop = logic_pop_addressGen_fire;
+  always @(*) begin
+    logic_pop_addressGen_ready = logic_pop_sync_readArbitration_ready;
+    if(when_Stream_l477) begin
+      logic_pop_addressGen_ready = 1'b1;
+    end
+  end
+
+  assign when_Stream_l477 = (! logic_pop_sync_readArbitration_valid);
+  assign logic_pop_sync_readArbitration_valid = logic_pop_addressGen_rValid;
+  assign logic_pop_sync_readArbitration_payload = logic_pop_addressGen_rData;
+  assign logic_pop_sync_readPort_rsp = logic_ram_spinal_port1;
+  assign logic_pop_addressGen_toFlowFire_valid = logic_pop_addressGen_fire;
+  assign logic_pop_addressGen_toFlowFire_payload = logic_pop_addressGen_payload;
+  assign logic_pop_sync_readPort_cmd_valid = logic_pop_addressGen_toFlowFire_valid;
+  assign logic_pop_sync_readPort_cmd_payload = logic_pop_addressGen_toFlowFire_payload;
+  assign logic_pop_sync_readArbitration_translated_valid = logic_pop_sync_readArbitration_valid;
+  assign logic_pop_sync_readArbitration_ready = logic_pop_sync_readArbitration_translated_ready;
+  assign logic_pop_sync_readArbitration_translated_payload = logic_pop_sync_readPort_rsp;
+  assign io_pop_valid = logic_pop_sync_readArbitration_translated_valid;
+  assign logic_pop_sync_readArbitration_translated_ready = io_pop_ready;
+  assign io_pop_payload = logic_pop_sync_readArbitration_translated_payload;
+  assign logic_pop_sync_readArbitration_fire = (logic_pop_sync_readArbitration_valid && logic_pop_sync_readArbitration_ready);
+  assign logic_ptr_popOnIo = logic_pop_sync_popReg;
+  assign io_occupancy = logic_ptr_occupancy;
+  assign logic_fmaxAvail_plusOne = (logic_fmaxAvail_value + 6'h01);
+  assign logic_fmaxAvail_minusOne = (logic_fmaxAvail_value - 6'h01);
+  assign when_Stream_l1511_3 = (logic_fmaxAvail_incr != logic_fmaxAvail_decr);
+  assign logic_fmaxAvail_incr = io_pop_fire;
+  assign logic_fmaxAvail_decr = io_push_fire;
+  assign io_availability = logic_fmaxAvail_value;
   always @(posedge io_pclk or posedge _zz_4) begin
     if(_zz_4) begin
-      pushPtr <= 5'h0;
-      popPtr <= 5'h0;
-      emptyReg <= 1'b1;
-      fullReg <= 1'b0;
-      occupancyReg <= 6'h0;
+      logic_ptr_push <= 6'h0;
+      logic_ptr_pop <= 6'h0;
+      logic_ptr_wentUp <= 1'b0;
+      logic_ptr_arb_fmax_emptyTracker_value <= 6'h20;
+      logic_ptr_arb_fmax_fullTracker_value <= 6'h0;
+      logic_ptr_fmax_value <= 6'h0;
+      logic_pop_addressGen_rValid <= 1'b0;
+      logic_pop_sync_popReg <= 6'h0;
+      logic_fmaxAvail_value <= 6'h20;
     end else begin
-      if(pushFire) begin
-        pushPtr <= (pushPtr + 5'h01);
+      if(when_Stream_l1557) begin
+        logic_ptr_wentUp <= logic_ptr_doPush;
       end
-      if(popFire) begin
-        popPtr <= (popPtr + 5'h01);
+      if(io_flush) begin
+        logic_ptr_wentUp <= 1'b0;
       end
-      if(when_DistLowLatencyFifo_l44) begin
-        emptyReg <= 1'b0;
-        occupancyReg <= (occupancyReg + 6'h01);
-        if(when_DistLowLatencyFifo_l47) begin
-          fullReg <= 1'b1;
-        end
-      end else begin
-        if(when_DistLowLatencyFifo_l50) begin
-          fullReg <= 1'b0;
-          occupancyReg <= (occupancyReg - 6'h01);
-          if(when_DistLowLatencyFifo_l53) begin
-            emptyReg <= 1'b1;
-          end
-        end
+      if(when_Stream_l1511) begin
+        logic_ptr_arb_fmax_emptyTracker_value <= (logic_ptr_arb_fmax_emptyTracker_incr ? logic_ptr_arb_fmax_emptyTracker_plusOne : logic_ptr_arb_fmax_emptyTracker_minusOne);
       end
+      if(io_flush) begin
+        logic_ptr_arb_fmax_emptyTracker_value <= 6'h20;
+      end
+      if(when_Stream_l1511_1) begin
+        logic_ptr_arb_fmax_fullTracker_value <= (logic_ptr_arb_fmax_fullTracker_incr ? logic_ptr_arb_fmax_fullTracker_plusOne : logic_ptr_arb_fmax_fullTracker_minusOne);
+      end
+      if(io_flush) begin
+        logic_ptr_arb_fmax_fullTracker_value <= 6'h0;
+      end
+      if(logic_ptr_doPush) begin
+        logic_ptr_push <= (logic_ptr_push + 6'h01);
+      end
+      if(logic_ptr_doPop) begin
+        logic_ptr_pop <= (logic_ptr_pop + 6'h01);
+      end
+      if(io_flush) begin
+        logic_ptr_push <= 6'h0;
+        logic_ptr_pop <= 6'h0;
+      end
+      if(when_Stream_l1511_2) begin
+        logic_ptr_fmax_value <= (logic_ptr_fmax_incr ? logic_ptr_fmax_plusOne : logic_ptr_fmax_minusOne);
+      end
+      if(io_flush) begin
+        logic_ptr_fmax_value <= 6'h0;
+      end
+      if(logic_pop_addressGen_ready) begin
+        logic_pop_addressGen_rValid <= logic_pop_addressGen_valid;
+      end
+      if(io_flush) begin
+        logic_pop_addressGen_rValid <= 1'b0;
+      end
+      if(logic_pop_sync_readArbitration_fire) begin
+        logic_pop_sync_popReg <= logic_ptr_pop;
+      end
+      if(io_flush) begin
+        logic_pop_sync_popReg <= 6'h0;
+      end
+      if(when_Stream_l1511_3) begin
+        logic_fmaxAvail_value <= (logic_fmaxAvail_incr ? logic_fmaxAvail_plusOne : logic_fmaxAvail_minusOne);
+      end
+      if(io_flush) begin
+        logic_fmaxAvail_value <= 6'h20;
+      end
+    end
+  end
+
+  always @(posedge io_pclk) begin
+    if(logic_pop_addressGen_ready) begin
+      logic_pop_addressGen_rData <= logic_pop_addressGen_payload;
     end
   end
 
