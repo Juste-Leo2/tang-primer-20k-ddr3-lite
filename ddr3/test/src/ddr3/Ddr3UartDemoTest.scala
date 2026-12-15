@@ -5,14 +5,14 @@ import spinal.core._
 import spinal.core.sim._
 import spinal.lib._
 
-class Ddr3UartDemoHarness extends Component {
+class Ddr3UartDemoHarness(wordBits: Int = 64) extends Component {
   val io = new Bundle {
     val uart_rxp  = in Bool()
     val uart_txp  = out Bool()
     val init_done = out Bool()
   }
 
-  val burstConfig = Ddr3Lite.defaultBurstConfig(wordBits = 64)
+  val burstConfig = Ddr3Lite.defaultBurstConfig(wordBits = wordBits)
   val config      = Ddr3Config(isSimulation = true)
 
   val bridge     = new Ddr3BurstBridge(burstConfig, config)
@@ -67,10 +67,12 @@ class Ddr3UartDemoHarness extends Component {
 }
 
 class Ddr3UartDemoTest extends AnyFunSuite {
-  test("Ddr3UartBridge round-trip Ping, Write/Read burst, and Benchmark via UART") {
-    val div = 8
+  private def runUartSuite(wordBits: Int): Unit = {
+    val div       = 8
+    val wordBytes = wordBits / 8
+    val beats2KiB = 2048 / wordBytes
 
-    SimConfig.compile(new Ddr3UartDemoHarness).doSim { dut =>
+    SimConfig.compile(new Ddr3UartDemoHarness(wordBits)).doSim { dut =>
       dut.io.uart_rxp #= true
       dut.clockDomain.forkStimulus(period = 10)
 
@@ -104,12 +106,15 @@ class Ddr3UartDemoTest extends AnyFunSuite {
       dut.clockDomain.waitSamplingWhere(50000)(dut.io.init_done.toBoolean)
       dut.clockDomain.waitSampling(32)
 
-      // 1. Ping
+      // 1. Ping + Info
       sendByte('P'.toInt)
       assert(recvByte() == '!'.toInt, "Expected '!' on Ping after calibration")
+      sendByte('I'.toInt)
+      assert(recvByte() == wordBytes, s"Expected wordBytes=$wordBytes on Info query")
 
-      // 2. Write 2 x 64-bit words (16 bytes) at addr 0x00000040
-      val payload = (0 until 16).map(i => (0x30 + i * 7) & 0xff).toArray
+      // 2. Write 2 user words (16 B in 64-bit, 32 B in 128-bit) at addr 0x00000040
+      val xferBytes = 2 * wordBytes
+      val payload = (0 until xferBytes).map(i => (0x30 + i * 7) & 0xff).toArray
       val addr = 0x00000040
       sendByte('W'.toInt)
       for (s <- 0 until 4) sendByte((addr >> (s * 8)) & 0xff)
@@ -117,11 +122,11 @@ class Ddr3UartDemoTest extends AnyFunSuite {
       for (b <- payload) sendByte(b)
       assert(recvByte() == 'K'.toInt, "Expected 'K' ACK after Write")
 
-      // 3. Read back 2 x 64-bit words
+      // 3. Read back 2 user words
       sendByte('R'.toInt)
       for (s <- 0 until 4) sendByte((addr >> (s * 8)) & 0xff)
       sendByte(1)
-      val readBack = Array.fill(16)(recvByte())
+      val readBack = Array.fill(xferBytes)(recvByte())
       assert(readBack.sameElements(payload), s"Round-trip mismatch: ${readBack.mkString(",")}")
 
       // 4. On-chip benchmark (1 burst = 2 KiB)
@@ -135,11 +140,12 @@ class Ddr3UartDemoTest extends AnyFunSuite {
       assert(wrCyc > 0 && rdCyc > 0, s"Expected positive cycle counts, got wr=$wrCyc rd=$rdCyc")
 
       // 5. Matrix benchmark 'M': sequential & pipelined (hit / row-miss / mixed R/W)
+      val mBeatsM1 = (beats2KiB / 32) - 1 // 7 for 64-bit, 3 for 128-bit -> 64 B bursts
       for ((label, burstsM1, beatsM1, flags) <- Seq(
-        ("seq row-miss", 1, 7, 0x02),
-        ("seq mixed+row-miss", 1, 7, 0x03),
-        ("pipe same-row", 3, 7, 0x04),
-        ("pipe row-miss", 3, 7, 0x06),
+        ("seq row-miss", 1, mBeatsM1, 0x02),
+        ("seq mixed+row-miss", 1, mBeatsM1, 0x03),
+        ("pipe same-row", 3, mBeatsM1, 0x04),
+        ("pipe row-miss", 3, mBeatsM1, 0x06),
         ("pipe mixed RAW", 3, 1, 0x05)
       )) {
         sendByte('M'.toInt)
@@ -153,10 +159,18 @@ class Ddr3UartDemoTest extends AnyFunSuite {
         assert(mStatus == 'K'.toInt, s"Matrix '$label' expected 'K', got ${mStatus.toChar}")
         val expectRd = ((flags & 0x05) != 0x05)
         assert(mWrCyc > 0 && (!expectRd || mRdCyc > 0), s"Matrix '$label' invalid cycles: wr=$mWrCyc rd=$mRdCyc")
-        println(f"[SIM UART-DEMO] Matrix '$label' (wr=$mWrCyc cyc, rd=$mRdCyc cyc) PASSED!")
+        println(f"[SIM UART-DEMO ${wordBits}b] Matrix '$label' (wr=$mWrCyc cyc, rd=$mRdCyc cyc) PASSED!")
       }
 
-      println(f"[SIM UART-DEMO] Ping + 16B round-trip + 2KiB bench (wr=${wrCyc} cyc, rd=${rdCyc} cyc) PASSED!")
+      println(f"[SIM UART-DEMO ${wordBits}b] Ping + ${xferBytes}B round-trip + 2KiB bench (wr=${wrCyc} cyc, rd=${rdCyc} cyc) PASSED!")
     }
+  }
+
+  test("Ddr3UartBridge round-trip Ping, Write/Read burst, and Benchmark via UART (64-bit)") {
+    runUartSuite(64)
+  }
+
+  test("Ddr3UartBridge round-trip Ping, Write/Read burst, and Benchmark via UART (128-bit native)") {
+    runUartSuite(128)
   }
 }

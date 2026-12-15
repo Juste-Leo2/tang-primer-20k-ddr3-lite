@@ -71,21 +71,35 @@ def ping_ddr3(ser: serial.Serial, retries: int = 20) -> None:
     raise RuntimeError("FPGA did not reply '!' (run with --flash or check COM port)")
 
 
-def write_ddr3(ser: serial.Serial, addr: int, data: bytes) -> None:
-    padded = data + b"\x00" * ((-len(data)) % 8)
+def detect_word_bytes(ser: serial.Serial) -> int:
+    old_to = ser.timeout
+    try:
+        ser.timeout = 0.15
+        ser.reset_input_buffer()
+        ser.write(b"I")
+        b = ser.read(1)
+        if b in (b"\x08", b"\x10"):
+            return b[0]
+    finally:
+        ser.timeout = old_to
+    return 8
+
+
+def write_ddr3(ser: serial.Serial, addr: int, data: bytes, beat_bytes: int = 8) -> None:
+    padded = data + b"\x00" * ((-len(data)) % beat_bytes)
     for off in range(0, len(padded), MAX_BURST_BYTES):
         chunk = padded[off : off + MAX_BURST_BYTES]
-        ser.write(b"W" + struct.pack("<IB", addr + off, len(chunk) // 8 - 1) + chunk)
+        ser.write(b"W" + struct.pack("<IB", addr + off, len(chunk) // beat_bytes - 1) + chunk)
         if read_exact(ser, 1) != b"K":
             raise RuntimeError(f"Write error at 0x{addr + off:08X}")
 
 
-def read_ddr3(ser: serial.Serial, addr: int, length: int) -> bytes:
-    padded_len = ((length + 7) // 8) * 8
+def read_ddr3(ser: serial.Serial, addr: int, length: int, beat_bytes: int = 8) -> bytes:
+    padded_len = ((length + beat_bytes - 1) // beat_bytes) * beat_bytes
     out = bytearray()
     for off in range(0, padded_len, MAX_BURST_BYTES):
         n = min(MAX_BURST_BYTES, padded_len - off)
-        ser.write(b"R" + struct.pack("<IB", addr + off, n // 8 - 1))
+        ser.write(b"R" + struct.pack("<IB", addr + off, n // beat_bytes - 1))
         out.extend(read_exact(ser, n))
     return bytes(out[:length])
 
@@ -101,7 +115,7 @@ def bench_ddr3(ser: serial.Serial, bursts: int = 8) -> tuple[float, float]:
 
 
 def bench_matrix(
-    ser: serial.Serial, bursts: int, beats: int, mixed: bool, row_stride: bool, pipelined: bool = False
+    ser: serial.Serial, bursts: int, beats: int, mixed: bool, row_stride: bool, pipelined: bool = False, beat_bytes: int = 8
 ) -> tuple[float, float, float, int, int]:
     """Run configurable workload ('M') and return (wr_mbs, rd_mbs, combined_mbs, wr_cyc, rd_cyc)."""
     flags = (1 if mixed else 0) | (2 if row_stride else 0) | (4 if pipelined else 0)
@@ -111,28 +125,29 @@ def bench_matrix(
         raise RuntimeError(
             f"DDR3 workload verify failed (status={status!r}, mixed={mixed}, row_stride={row_stride}, pipelined={pipelined})"
         )
-    total_bytes = bursts * beats * 8
+    total_bytes = bursts * beats * beat_bytes
     wr_mbs = total_bytes * PCLK_HZ / wr_cyc / 1e6 if wr_cyc > 0 else 0.0
     rd_mbs = total_bytes * PCLK_HZ / rd_cyc / 1e6 if rd_cyc > 0 else 0.0
     comb_mbs = (2 * total_bytes) * PCLK_HZ / (wr_cyc + rd_cyc) / 1e6
     return wr_mbs, rd_mbs, comb_mbs, wr_cyc, rd_cyc
 
 
-def _print_matrix(ser: serial.Serial, title: str, cases: list[tuple[str, int, int, bool, bool]], runs: int, pipelined: bool) -> None:
-    print(f"\n{title} (64-bit Burst @ 75.94 MHz, avg over {runs} runs/row, data verified):")
+def _print_matrix(ser: serial.Serial, title: str, cases: list[tuple[str, int, int, bool, bool]], runs: int, pipelined: bool, beat_bytes: int) -> None:
+    bits = beat_bytes * 8
+    print(f"\n{title} ({bits}-bit Burst @ 75.94 MHz, avg over {runs} runs/row, data verified):")
     print(f"  {'Workload':<44} | {'WR avg (peak)':>15} | {'RD avg (peak)':>15} | {'Comb avg':>8}")
     print("  " + "-" * 93)
     for label, bursts, beats, mixed, row_stride in cases:
         tot_wr = tot_rd = 0
         pk_wr = pk_rd = pk_comb = 0.0
         for _ in range(runs):
-            wr_mbs, rd_mbs, comb_mbs, wr_cyc, rd_cyc = bench_matrix(ser, bursts, beats, mixed, row_stride, pipelined)
+            wr_mbs, rd_mbs, comb_mbs, wr_cyc, rd_cyc = bench_matrix(ser, bursts, beats, mixed, row_stride, pipelined, beat_bytes)
             tot_wr += wr_cyc
             tot_rd += rd_cyc
             pk_wr = max(pk_wr, wr_mbs)
             pk_rd = max(pk_rd, rd_mbs)
             pk_comb = max(pk_comb, comb_mbs)
-        bytes_tot = runs * bursts * beats * 8
+        bytes_tot = runs * bursts * beats * beat_bytes
         avg_comb = (2 * bytes_tot) * PCLK_HZ / (tot_wr + tot_rd) / 1e6
         if mixed and pipelined and tot_rd == 0:
             wr_col = f"{'--':>15}"
@@ -145,52 +160,61 @@ def _print_matrix(ser: serial.Serial, title: str, cases: list[tuple[str, int, in
         print(f"  {label:<44} | {wr_col} | {rd_col} | {avg_comb:8.1f}", flush=True)
 
 
-def run_workload_suite(ser: serial.Serial, runs: int = 100, pipe_only: bool = False) -> None:
+def run_workload_suite(ser: serial.Serial, runs: int = 100, pipe_only: bool = False, beat_bytes: int = 8) -> None:
+    scale = beat_bytes // 8
     seq_cases = [
-        ("Sequential 2 KiB bursts (same-row hits)", 8, 256, False, False),
-        ("Sequential 256 B bursts (same-row hits)", 64, 32, False, False),
-        ("Short 256 B bursts (100% row-miss)", 64, 32, False, True),
-        ("Short 64 B bursts (same-row hits)", 256, 8, False, False),
-        ("Short 64 B bursts (100% row-miss)", 256, 8, False, True),
-        ("Mixed R/W 256 B alternating (same-row)", 64, 32, True, False),
-        ("Mixed R/W 256 B alternating (100% row-miss)", 64, 32, True, True),
-        ("Mixed R/W 64 B alternating (same-row)", 256, 8, True, False),
-        ("Mixed R/W 64 B alternating (100% row-miss)", 256, 8, True, True),
+        ("Sequential 2 KiB bursts (same-row hits)", 8, 256 // scale, False, False),
+        ("Sequential 256 B bursts (same-row hits)", 64, 32 // scale, False, False),
+        ("Short 256 B bursts (100% row-miss)", 64, 32 // scale, False, True),
+        ("Short 64 B bursts (same-row hits)", 256, 8 // scale, False, False),
+        ("Short 64 B bursts (100% row-miss)", 256, 8 // scale, False, True),
+        ("Mixed R/W 256 B alternating (same-row)", 64, 32 // scale, True, False),
+        ("Mixed R/W 256 B alternating (100% row-miss)", 64, 32 // scale, True, True),
+        ("Mixed R/W 64 B alternating (same-row)", 256, 8 // scale, True, False),
+        ("Mixed R/W 64 B alternating (100% row-miss)", 256, 8 // scale, True, True),
     ]
     pipe_cases = [
-        ("Pipelined 256 B bursts (same-row hits)", 64, 32, False, False),
-        ("Pipelined 256 B bursts (100% row-miss)", 64, 32, False, True),
-        ("Pipelined 64 B bursts (same-row hits)", 256, 8, False, False),
-        ("Pipelined 64 B bursts (100% row-miss)", 256, 8, False, True),
-        ("Pipelined 16 B cache-line (same-row hits)", 256, 2, False, False),
-        ("Pipelined 16 B cache-line (100% row-miss)", 256, 2, False, True),
-        ("Pipelined Mixed R/W 256 B (same-row, RAW)", 64, 32, True, False),
-        ("Pipelined Mixed R/W 64 B (same-row, RAW)", 256, 8, True, False),
-        ("Pipelined Mixed R/W 16 B (same-row, RAW)", 256, 2, True, False),
-        ("Pipelined Mixed R/W 64 B (row-miss, RAW)", 256, 8, True, True),
+        ("Pipelined 256 B bursts (same-row hits)", 64, 32 // scale, False, False),
+        ("Pipelined 256 B bursts (100% row-miss)", 64, 32 // scale, False, True),
+        ("Pipelined 64 B bursts (same-row hits)", 256, 8 // scale, False, False),
+        ("Pipelined 64 B bursts (100% row-miss)", 256, 8 // scale, False, True),
+        ("Pipelined 16 B cache-line (same-row hits)", 256, 2 // scale, False, False),
+        ("Pipelined 16 B cache-line (100% row-miss)", 256, 2 // scale, False, True),
+        ("Pipelined Mixed R/W 256 B (same-row, RAW)", 64, 32 // scale, True, False),
+        ("Pipelined Mixed R/W 64 B (same-row, RAW)", 256, 8 // scale, True, False),
+        ("Pipelined Mixed R/W 16 B (same-row, RAW)", 256, 2 // scale, True, False),
+        ("Pipelined Mixed R/W 64 B (row-miss, RAW)", 256, 8 // scale, True, True),
     ]
     if not pipe_only:
-        _print_matrix(ser, "Hardware DDR3 Sequential Matrix (no saturation, 1 in-flight)", seq_cases, runs, pipelined=False)
-    _print_matrix(ser, "Hardware DDR3 Pipelined Multi-Outstanding Matrix (queue-saturated)", pipe_cases, runs, pipelined=True)
+        _print_matrix(ser, "Hardware DDR3 Sequential Matrix (no saturation, 1 in-flight)", seq_cases, runs, False, beat_bytes)
+    _print_matrix(ser, "Hardware DDR3 Pipelined Multi-Outstanding Matrix (queue-saturated)", pipe_cases, runs, True, beat_bytes)
 
     if pipe_only:
         return
 
     print(f"\nScalar / Cache-Line Burst Latency (avg over {runs * 64} txns @ 75.94 MHz):")
-    print(f"  {'Transaction (AW->B / AR->RLAST)':<42} | {'WR avg (min)':>16} | {'RD avg (min)':>16}")
+    print(f"  {'Transaction (cmd->ack / cmd->rdata)':<42} | {'WR avg (min)':>16} | {'RD avg (min)':>16}")
     print("  " + "-" * 82)
-    lat_cases = [
-        ("8 B scalar (same-row hit)", 64, 1, False),
-        ("8 B scalar (100% row-miss)", 64, 1, True),
-        ("16 B cache-line (same-row hit)", 64, 2, False),
-        ("16 B cache-line (100% row-miss)", 64, 2, True),
-    ]
+    if beat_bytes == 16:
+        lat_cases = [
+            ("16 B native word (same-row hit)", 64, 1, False),
+            ("16 B native word (100% row-miss)", 64, 1, True),
+            ("32 B cache-line (same-row hit)", 64, 2, False),
+            ("32 B cache-line (100% row-miss)", 64, 2, True),
+        ]
+    else:
+        lat_cases = [
+            ("8 B scalar (same-row hit)", 64, 1, False),
+            ("8 B scalar (100% row-miss)", 64, 1, True),
+            ("16 B cache-line (same-row hit)", 64, 2, False),
+            ("16 B cache-line (100% row-miss)", 64, 2, True),
+        ]
     ns_per_cyc = 1e9 / PCLK_HZ
     for label, bursts, beats, row_stride in lat_cases:
         tot_wr = tot_rd = 0
         min_wr = min_rd = float("inf")
         for _ in range(runs):
-            _, _, _, wr_cyc, rd_cyc = bench_matrix(ser, bursts, beats, False, row_stride, pipelined=False)
+            _, _, _, wr_cyc, rd_cyc = bench_matrix(ser, bursts, beats, False, row_stride, False, beat_bytes)
             tot_wr += wr_cyc
             tot_rd += rd_cyc
             min_wr = min(min_wr, wr_cyc / bursts)
@@ -275,6 +299,7 @@ def main() -> int:
     ap.add_argument("--workload", action="store_true", help="Run sequential vs pipelined vs row-miss matrix")
     ap.add_argument("--pipe-only", action="store_true", help="With --workload, run only the pipelined saturated matrix")
     ap.add_argument("--runs", type=int, default=100, help="Repetitions per row in --workload (default: 100)")
+    ap.add_argument("--bits", choices=["auto", "64", "128"], default="auto", help="User bus width (default: auto via 'I')")
     args = ap.parse_args()
 
     if args.flash:
@@ -285,23 +310,25 @@ def main() -> int:
 
     with serial.Serial(port, args.baud, timeout=2.0) as ser:
         ping_ddr3(ser)
-        print(f"[OK] Tang Primer 20K DDR3 bridge ready on {port} @ {args.baud} baud")
+        beat_bytes = detect_word_bytes(ser) if args.bits == "auto" else (int(args.bits) // 8)
+        ceiling = 607.5 * (beat_bytes / 8)
+        print(f"[OK] Tang Primer 20K DDR3 bridge ready on {port} @ {args.baud} baud ({beat_bytes * 8}-bit bus)")
 
         if args.workload:
-            run_workload_suite(ser, runs=args.runs, pipe_only=args.pipe_only)
+            run_workload_suite(ser, runs=args.runs, pipe_only=args.pipe_only, beat_bytes=beat_bytes)
             return 0
 
-        msg = b"Hello Tang Primer 20K DDR3! Burst 64-bit round-trip OK."
-        write_ddr3(ser, 0x00001000, msg)
+        msg = f"Hello Tang Primer 20K DDR3! Burst {beat_bytes * 8}-bit round-trip OK.".encode()
+        write_ddr3(ser, 0x00001000, msg, beat_bytes)
 
         img = make_demo_image(32, 16)
-        write_ddr3(ser, 0x00100000, img)
-        got = read_ddr3(ser, 0x00100000, len(img))
+        write_ddr3(ser, 0x00100000, img, beat_bytes)
+        got = read_ddr3(ser, 0x00100000, len(img), beat_bytes)
         assert got == img, "DDR3 image mismatch!"
         print(f"[OK] Image 32x16 RGB ({len(img)} B) round-trip @ 0x00100000:")
         show_ansi_image(got, 32, 16)
 
-        got_msg = read_ddr3(ser, 0x00001000, len(msg))
+        got_msg = read_ddr3(ser, 0x00001000, len(msg), beat_bytes)
         assert got_msg == msg, "Message mismatch!"
         print(f"[OK] Persistence @ 0x00001000: {got_msg.decode()}")
 
@@ -317,8 +344,8 @@ def main() -> int:
             if tty and i > 0:
                 print("\x1b[2A", end="")
             if tty or i == args.samples - 1 or i == 0:
-                print(f"  WR {bar_and_spark(wr_mbs, wr_peak, wr_hist)}")
-                print(f"  RD {bar_and_spark(rd_mbs, rd_peak, rd_hist)}", flush=True)
+                print(f"  WR {bar_and_spark(wr_mbs, wr_peak, wr_hist, ceiling)}")
+                print(f"  RD {bar_and_spark(rd_mbs, rd_peak, rd_hist, ceiling)}", flush=True)
             time.sleep(0.05)
 
     return 0

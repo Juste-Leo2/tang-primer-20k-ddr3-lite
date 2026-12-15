@@ -33,8 +33,8 @@ object Ddr3Gen {
     println(s"Generating Ddr3TesterTop (${wordBits}-bit burst hardware top for Tang Primer 20K)...")
     spinalConfig.generateVerilog(new Ddr3TesterTop(burstConfig, hwConfig))
 
-    println("Generating Ddr3UartDemoTop (64-bit UART <-> DDR3 demo top)...")
-    spinalConfig.generateVerilog(new Ddr3UartDemoTop)
+    println(s"Generating Ddr3UartDemoTop (${wordBits}-bit UART <-> DDR3 demo top)...")
+    spinalConfig.generateVerilog(new Ddr3UartDemoTop(burstConfig, hwConfig))
 
     println("Generating Ddr3ControllerSim (iverilog sim vs Micron model, short timeouts)...")
     spinalConfig.generateVerilog(new Ddr3ControllerSim)

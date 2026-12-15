@@ -4,12 +4,13 @@ import spinal.core._
 import spinal.lib._
 
 /**
- * Simple UART-to-DdrBurstPort bridge (64-bit user bus @ 115200 baud by default).
+ * Simple UART-to-DdrBurstPort bridge (64-bit or 128-bit user bus @ 115200 baud by default).
  *
  * Binary protocol (little-endian), compatible with demo/demo_ddr3.py:
  *   - 'P' (0x50): Ping -> replies '!' (0x21) if init_done else '?' (0x3F)
- *   - 'W' (0x57) + addr[31:0] + len_m1[7:0] + (len_m1+1)*8 bytes -> burst write -> replies 'K'
- *   - 'R' (0x52) + addr[31:0] + len_m1[7:0] -> burst read -> replies (len_m1+1)*8 bytes
+ *   - 'I' (0x49): Info -> replies wordBytes (8 for 64-bit, 16 for 128-bit)
+ *   - 'W' (0x57) + addr[31:0] + len_m1[7:0] + (len_m1+1)*wordBytes bytes -> burst write -> replies 'K'
+ *   - 'R' (0x52) + addr[31:0] + len_m1[7:0] -> burst read -> replies (len_m1+1)*wordBytes bytes
  *   - 'B' (0x42) + bursts_m1[7:0] -> on-chip (bursts_m1+1)*2 KiB write+read benchmark
  *   - 'M' (0x4D) + bursts_m1[7:0] + beats_m1[7:0] + flags[7:0] -> configurable workload benchmark
  *       replies 9 bytes: status ('K' or 'E') + wrCycles[31:0] + rdCycles[31:0]
@@ -19,7 +20,12 @@ class Ddr3UartBridge(
   clkFreqHz: Int = 75937500,
   baudRate: Int = 115200
 ) extends Component {
-  require(burstConfig.wordBits == 64, "Ddr3UartBridge expects 64-bit user words")
+  require(
+    burstConfig.wordBits == 64 || burstConfig.wordBits == 128,
+    s"Ddr3UartBridge supports 64-bit or 128-bit user words, got ${burstConfig.wordBits}"
+  )
+  val wordBytes = burstConfig.wordBits / 8
+  val wordShift = log2Up(wordBytes)
 
   val io = new Bundle {
     val init_done = in Bool()
@@ -50,7 +56,7 @@ class Ddr3UartBridge(
   val hdrIdx     = Reg(UInt(3 bits)) init(0)
   val beatCnt    = Reg(UInt(8 bits)) init(0)
   val byteIdx    = Reg(UInt(4 bits)) init(0)
-  val wordBuf    = Reg(Bits(64 bits)) init(0)
+  val wordBuf    = Reg(Bits(burstConfig.wordBits bits)) init(0)
   val txByte     = Reg(Bits(8 bits)) init(0)
   val cmdCnt     = Reg(UInt(4 bits)) init(0)
 
@@ -64,12 +70,16 @@ class Ddr3UartBridge(
   val bRdCycles  = Reg(UInt(32 bits)) init(0)
   val bErr       = RegInit(False)
 
-  // +2048 bytes = +256 64-bit words
-  val bStrideWords = bRowStride ? U(256, burstConfig.addrBits bits) | (bBeatsM1.resize(burstConfig.addrBits) + 1)
+  // +2048 bytes = +256 (64-bit) or +128 (128-bit) words
+  val bStrideWords = bRowStride ? U(2048 / wordBytes, burstConfig.addrBits bits) | (bBeatsM1.resize(burstConfig.addrBits) + 1)
 
-  private def mkBenchWord(burst: UInt, beat: UInt): Bits =
+  private def mkBenchWord64(burst: UInt, beat: UInt): Bits =
     B"16'hA55A" ## burst.asBits ## beat.asBits ##
       B"16'hCAFE" ## (burst ^ beat).asBits ## (~beat).asBits
+
+  private def mkBenchWord(burst: UInt, beat: UInt): Bits =
+    if (burstConfig.wordBits == 128) mkBenchWord64(burst, beat) ## mkBenchWord64(burst ^ U(0x5A, 8 bits), ~beat)
+    else mkBenchWord64(burst, beat)
 
   val benchWord = mkBenchWord(bBurstIdx, beatCnt)
 
@@ -99,8 +109,8 @@ class Ddr3UartBridge(
   tx.io.write.valid   := False
   tx.io.write.payload := txByte
 
-  val rxByte    = rx.io.read.payload
-  val wordBytes = wordBuf.subdivideIn(8 bits)
+  val rxByte      = rx.io.read.payload
+  val wordByteVec = wordBuf.subdivideIn(8 bits)
   val benchResBytes = Vec(
     bErr ? B(0x45, 8 bits) | B(0x4B, 8 bits),
     bWrCycles(7 downto 0).asBits,  bWrCycles(15 downto 8).asBits,
@@ -110,13 +120,16 @@ class Ddr3UartBridge(
   )
 
   val rawByteAddr = Reg(UInt(32 bits)) init(0)
-  val benchBaseWordAddr = U(0x00200000L >> 3, burstConfig.addrBits bits)
+  val benchBaseWordAddr = U(0x00200000L >> wordShift, burstConfig.addrBits bits)
 
   switch(state) {
     is(S.IDLE) {
       when(rx.io.read.valid) {
         when(rxByte === 0x50) { // 'P'
           txByte := io.init_done ? B(0x21, 8 bits) | B(0x3F, 8 bits)
+          state  := S.SEND_PING
+        } elsewhen(rxByte === 0x49) { // 'I'
+          txByte := B(wordBytes, 8 bits)
           state  := S.SEND_PING
         } elsewhen(rxByte === 0x57 || rxByte === 0x52) { // 'W' or 'R'
           isWrite := (rxByte === 0x57)
@@ -148,7 +161,7 @@ class Ddr3UartBridge(
           is(3) { rawByteAddr(31 downto 24) := rxByte.asUInt }
           is(4) {
             lenM1    := rxByte.asUInt
-            wordAddr := (rawByteAddr >> 3).resized
+            wordAddr := (rawByteAddr >> wordShift).resized
             beatCnt  := 0
             byteIdx  := 0
             state    := isWrite ? S.WR_CMD | S.RD_CMD
@@ -164,10 +177,10 @@ class Ddr3UartBridge(
 
     is(S.WR_RX_WORD) {
       when(rx.io.read.valid) {
-        for (i <- 0 until 8) {
+        for (i <- 0 until wordBytes) {
           when(byteIdx === i) { wordBuf(i * 8 + 7 downto i * 8) := rxByte }
         }
-        when(byteIdx === 7) {
+        when(byteIdx === (wordBytes - 1)) {
           state := S.WR_SEND_WORD
         } otherwise {
           byteIdx := byteIdx + 1
@@ -207,9 +220,9 @@ class Ddr3UartBridge(
 
     is(S.RD_TX_WORD) {
       tx.io.write.valid   := True
-      tx.io.write.payload := wordBytes(byteIdx(2 downto 0))
+      tx.io.write.payload := wordByteVec(byteIdx(wordShift - 1 downto 0))
       when(tx.io.write.fire) {
-        when(byteIdx === 7) {
+        when(byteIdx === (wordBytes - 1)) {
           when(beatCnt === lenM1) {
             state := S.IDLE
           } otherwise {
@@ -222,11 +235,11 @@ class Ddr3UartBridge(
       }
     }
 
-    // --- On-chip 64-bit Stream-Burst Benchmark ('B' and 'M') ---
+    // --- On-chip Stream-Burst Benchmark ('B' and 'M') ---
     is(S.B_RX_LEN) {
       when(rx.io.read.valid) {
         bBurstsM1  := rxByte.asUInt
-        bBeatsM1   := 255
+        bBeatsM1   := U((2048 / wordBytes) - 1, 8 bits)
         bMixed     := False
         bRowStride := False
         bBurstIdx  := 0
@@ -330,13 +343,13 @@ class Ddr3UartBridge(
 
 /**
  * Plug-and-play UART <-> DDR3 round-trip demo top for Tang Primer 20K.
- * Instantiates TangPrimer20kDdr3 (64-bit DdrBurstPort) + Ddr3UartBridge.
+ * Instantiates TangPrimer20kDdr3 (128-bit native DdrBurstPort by default) + Ddr3UartBridge.
  */
-class Ddr3UartDemoTop extends Component {
+class Ddr3UartDemoTop(
+  val burstConfig: MemBurstConfig = Ddr3Lite.defaultBurstConfig(wordBits = 128),
+  val ddrConfig: Ddr3Config = Ddr3Config.tangPrimer20k()
+) extends Component {
   noIoPrefix()
-
-  val ddrConfig   = Ddr3Config.tangPrimer20k()
-  val burstConfig = Ddr3Lite.defaultBurstConfig(wordBits = 64)
 
   val io = new Bundle {
     val sys_clk    = in Bool()

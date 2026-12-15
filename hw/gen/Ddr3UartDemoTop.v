@@ -1,7 +1,7 @@
 // Generator : SpinalHDL v1.15.0    git head : 05a01af3d3345aa0afcaad8e0186dde13a359db2
 // Component : Ddr3UartDemoTop
-// Git hash  : 9fc5f624244c2112a4a4de52d46238fb5f3a516e
-// Date      : 15/12/2026, 23:02:55
+// Git hash  : 579166f83b8c0930e6d7a1b0f5e3e590d085ef85
+// Date      : 15/12/2026, 23:53:41
 
 `timescale 1ns/1ps
 
@@ -46,7 +46,7 @@ module Ddr3UartDemoTop (
   wire                ddr3_io_bus_cmd_ready;
   wire                ddr3_io_bus_wdata_ready;
   wire                ddr3_io_bus_rdata_valid;
-  wire       [63:0]   ddr3_io_bus_rdata_payload;
+  wire       [127:0]  ddr3_io_bus_rdata_payload;
   wire       [1:0]    ddr3_io_pad_DDR3_DM;
   wire       [13:0]   ddr3_io_pad_DDR3_A;
   wire       [2:0]    ddr3_io_pad_DDR3_BA;
@@ -65,7 +65,7 @@ module Ddr3UartDemoTop (
   wire       [26:0]   hostArea_uartBridge_io_bus_cmd_payload_addr;
   wire       [15:0]   hostArea_uartBridge_io_bus_cmd_payload_count;
   wire                hostArea_uartBridge_io_bus_wdata_valid;
-  wire       [63:0]   hostArea_uartBridge_io_bus_wdata_payload;
+  wire       [127:0]  hostArea_uartBridge_io_bus_wdata_payload;
   wire                hostArea_uartBridge_io_bus_rdata_ready;
   wire                hostArea_uartBridge_io_uart_txp;
   wire                hostArea_uartBridge_io_busy;
@@ -97,10 +97,10 @@ module Ddr3UartDemoTop (
     .io_bus_cmd_payload_count   (hostArea_uartBridge_io_bus_cmd_payload_count[15:0]), //i
     .io_bus_wdata_valid         (hostArea_uartBridge_io_bus_wdata_valid            ), //i
     .io_bus_wdata_ready         (ddr3_io_bus_wdata_ready                           ), //o
-    .io_bus_wdata_payload       (hostArea_uartBridge_io_bus_wdata_payload[63:0]    ), //i
+    .io_bus_wdata_payload       (hostArea_uartBridge_io_bus_wdata_payload[127:0]   ), //i
     .io_bus_rdata_valid         (ddr3_io_bus_rdata_valid                           ), //o
     .io_bus_rdata_ready         (hostArea_uartBridge_io_bus_rdata_ready            ), //i
-    .io_bus_rdata_payload       (ddr3_io_bus_rdata_payload[63:0]                   ), //o
+    .io_bus_rdata_payload       (ddr3_io_bus_rdata_payload[127:0]                  ), //o
     .io_pad_DDR3_DQ             (DDR3_DQ                                           ), //~
     .io_pad_DDR3_DQS            (DDR3_DQS                                          ), //~
     .io_pad_DDR3_DM             (ddr3_io_pad_DDR3_DM[1:0]                          ), //o
@@ -126,10 +126,10 @@ module Ddr3UartDemoTop (
     .io_bus_cmd_payload_count (hostArea_uartBridge_io_bus_cmd_payload_count[15:0]), //o
     .io_bus_wdata_valid       (hostArea_uartBridge_io_bus_wdata_valid            ), //o
     .io_bus_wdata_ready       (ddr3_io_bus_wdata_ready                           ), //i
-    .io_bus_wdata_payload     (hostArea_uartBridge_io_bus_wdata_payload[63:0]    ), //o
+    .io_bus_wdata_payload     (hostArea_uartBridge_io_bus_wdata_payload[127:0]   ), //o
     .io_bus_rdata_valid       (ddr3_io_bus_rdata_valid                           ), //i
     .io_bus_rdata_ready       (hostArea_uartBridge_io_bus_rdata_ready            ), //o
-    .io_bus_rdata_payload     (ddr3_io_bus_rdata_payload[63:0]                   ), //i
+    .io_bus_rdata_payload     (ddr3_io_bus_rdata_payload[127:0]                  ), //i
     .io_uart_rxp              (uart_rxp                                          ), //i
     .io_uart_txp              (hostArea_uartBridge_io_uart_txp                   ), //o
     .io_busy                  (hostArea_uartBridge_io_busy                       ), //o
@@ -171,10 +171,10 @@ module Ddr3UartBridge (
   output wire [15:0]   io_bus_cmd_payload_count,
   output wire          io_bus_wdata_valid,
   input  wire          io_bus_wdata_ready,
-  output wire [63:0]   io_bus_wdata_payload,
+  output wire [127:0]  io_bus_wdata_payload,
   input  wire          io_bus_rdata_valid,
   output wire          io_bus_rdata_ready,
-  input  wire [63:0]   io_bus_rdata_payload,
+  input  wire [127:0]  io_bus_rdata_payload,
   input  wire          io_uart_rxp,
   output wire          io_uart_txp,
   output wire          io_busy,
@@ -209,11 +209,15 @@ module Ddr3UartBridge (
   wire                tx_io_busy;
   wire       [26:0]   _zz_bStrideWords;
   wire       [26:0]   _zz_bStrideWords_1;
+  wire       [15:0]   _zz_benchWord_2;
+  wire       [7:0]    _zz_benchWord_3;
+  wire       [15:0]   _zz_benchWord_4;
+  wire       [7:0]    _zz_benchWord_5;
   wire       [15:0]   _zz_io_bus_cmd_payload_count;
   wire       [7:0]    _zz_io_bus_cmd_payload_count_1;
-  wire       [28:0]   _zz_wordAddr;
+  wire       [27:0]   _zz_wordAddr;
   reg        [7:0]    _zz_io_write_payload;
-  wire       [2:0]    _zz_io_write_payload_1;
+  wire       [3:0]    _zz_io_write_payload_1;
   reg        [7:0]    _zz_io_write_payload_2;
   reg        [4:0]    state;
   reg                 isWrite;
@@ -222,7 +226,7 @@ module Ddr3UartBridge (
   reg        [2:0]    hdrIdx;
   reg        [7:0]    beatCnt;
   reg        [3:0]    byteIdx;
-  reg        [63:0]   wordBuf;
+  reg        [127:0]  wordBuf;
   reg        [7:0]    txByte;
   reg        [3:0]    cmdCnt;
   reg        [7:0]    bBurstsM1;
@@ -235,19 +239,29 @@ module Ddr3UartBridge (
   reg        [31:0]   bRdCycles;
   reg                 bErr;
   wire       [26:0]   bStrideWords;
-  wire       [63:0]   benchWord;
-  wire                when_Ddr3UartDemoTop_l76;
-  wire                when_Ddr3UartDemoTop_l79;
+  wire       [7:0]    _zz_benchWord;
+  wire       [7:0]    _zz_benchWord_1;
+  wire       [127:0]  benchWord;
+  wire                when_Ddr3UartDemoTop_l86;
+  wire                when_Ddr3UartDemoTop_l89;
   wire                inBenchWr;
   wire                inBenchRd;
-  wire       [7:0]    wordBytes_0;
-  wire       [7:0]    wordBytes_1;
-  wire       [7:0]    wordBytes_2;
-  wire       [7:0]    wordBytes_3;
-  wire       [7:0]    wordBytes_4;
-  wire       [7:0]    wordBytes_5;
-  wire       [7:0]    wordBytes_6;
-  wire       [7:0]    wordBytes_7;
+  wire       [7:0]    wordByteVec_0;
+  wire       [7:0]    wordByteVec_1;
+  wire       [7:0]    wordByteVec_2;
+  wire       [7:0]    wordByteVec_3;
+  wire       [7:0]    wordByteVec_4;
+  wire       [7:0]    wordByteVec_5;
+  wire       [7:0]    wordByteVec_6;
+  wire       [7:0]    wordByteVec_7;
+  wire       [7:0]    wordByteVec_8;
+  wire       [7:0]    wordByteVec_9;
+  wire       [7:0]    wordByteVec_10;
+  wire       [7:0]    wordByteVec_11;
+  wire       [7:0]    wordByteVec_12;
+  wire       [7:0]    wordByteVec_13;
+  wire       [7:0]    wordByteVec_14;
+  wire       [7:0]    wordByteVec_15;
   wire       [7:0]    benchResBytes_0;
   wire       [7:0]    benchResBytes_1;
   wire       [7:0]    benchResBytes_2;
@@ -259,31 +273,40 @@ module Ddr3UartBridge (
   wire       [7:0]    benchResBytes_8;
   reg        [31:0]   rawByteAddr;
   wire       [26:0]   benchBaseWordAddr;
-  wire                when_Ddr3UartDemoTop_l118;
-  wire                when_Ddr3UartDemoTop_l121;
-  wire                when_Ddr3UartDemoTop_l126;
-  wire                when_Ddr3UartDemoTop_l129;
+  wire                when_Ddr3UartDemoTop_l128;
+  wire                when_Ddr3UartDemoTop_l131;
+  wire                when_Ddr3UartDemoTop_l134;
+  wire                when_Ddr3UartDemoTop_l139;
+  wire                when_Ddr3UartDemoTop_l142;
   wire                tx_io_write_fire;
   wire       [4:0]    _zz_state;
-  wire                when_Ddr3UartDemoTop_l168;
-  wire                when_Ddr3UartDemoTop_l168_1;
-  wire                when_Ddr3UartDemoTop_l168_2;
-  wire                when_Ddr3UartDemoTop_l168_3;
-  wire                when_Ddr3UartDemoTop_l168_4;
-  wire                when_Ddr3UartDemoTop_l168_5;
-  wire                when_Ddr3UartDemoTop_l168_6;
-  wire                when_Ddr3UartDemoTop_l168_7;
-  wire                when_Ddr3UartDemoTop_l170;
-  wire                when_Ddr3UartDemoTop_l180;
-  wire                when_Ddr3UartDemoTop_l212;
-  wire                when_Ddr3UartDemoTop_l213;
-  wire                when_Ddr3UartDemoTop_l272;
-  wire                when_Ddr3UartDemoTop_l275;
-  wire                when_Ddr3UartDemoTop_l299;
-  wire                when_Ddr3UartDemoTop_l302;
-  wire                when_Ddr3UartDemoTop_l303;
+  wire                when_Ddr3UartDemoTop_l181;
+  wire                when_Ddr3UartDemoTop_l181_1;
+  wire                when_Ddr3UartDemoTop_l181_2;
+  wire                when_Ddr3UartDemoTop_l181_3;
+  wire                when_Ddr3UartDemoTop_l181_4;
+  wire                when_Ddr3UartDemoTop_l181_5;
+  wire                when_Ddr3UartDemoTop_l181_6;
+  wire                when_Ddr3UartDemoTop_l181_7;
+  wire                when_Ddr3UartDemoTop_l181_8;
+  wire                when_Ddr3UartDemoTop_l181_9;
+  wire                when_Ddr3UartDemoTop_l181_10;
+  wire                when_Ddr3UartDemoTop_l181_11;
+  wire                when_Ddr3UartDemoTop_l181_12;
+  wire                when_Ddr3UartDemoTop_l181_13;
+  wire                when_Ddr3UartDemoTop_l181_14;
+  wire                when_Ddr3UartDemoTop_l181_15;
+  wire                when_Ddr3UartDemoTop_l183;
+  wire                when_Ddr3UartDemoTop_l193;
+  wire                when_Ddr3UartDemoTop_l225;
+  wire                when_Ddr3UartDemoTop_l226;
+  wire                when_Ddr3UartDemoTop_l285;
+  wire                when_Ddr3UartDemoTop_l288;
+  wire                when_Ddr3UartDemoTop_l312;
+  wire                when_Ddr3UartDemoTop_l315;
+  wire                when_Ddr3UartDemoTop_l316;
   wire       [4:0]    _zz_state_1;
-  wire                when_Ddr3UartDemoTop_l321;
+  wire                when_Ddr3UartDemoTop_l334;
   `ifndef SYNTHESIS
   reg [95:0] state_string;
   reg [95:0] _zz_state_string;
@@ -295,8 +318,12 @@ module Ddr3UartBridge (
   assign _zz_bStrideWords_1 = {19'd0, bBeatsM1};
   assign _zz_io_bus_cmd_payload_count_1 = ((inBenchWr || inBenchRd) ? bBeatsM1 : lenM1);
   assign _zz_io_bus_cmd_payload_count = {8'd0, _zz_io_bus_cmd_payload_count_1};
-  assign _zz_wordAddr = (rawByteAddr >>> 2'd3);
-  assign _zz_io_write_payload_1 = byteIdx[2 : 0];
+  assign _zz_wordAddr = (rawByteAddr >>> 3'd4);
+  assign _zz_io_write_payload_1 = byteIdx[3 : 0];
+  assign _zz_benchWord_2 = 16'ha55a;
+  assign _zz_benchWord_3 = bBurstIdx;
+  assign _zz_benchWord_4 = 16'ha55a;
+  assign _zz_benchWord_5 = _zz_benchWord;
   UartRx rx (
     .io_rxd          (io_uart_rxp            ), //i
     .io_read_valid   (rx_io_read_valid       ), //o
@@ -315,14 +342,22 @@ module Ddr3UartBridge (
   );
   always @(*) begin
     case(_zz_io_write_payload_1)
-      3'b000 : _zz_io_write_payload = wordBytes_0;
-      3'b001 : _zz_io_write_payload = wordBytes_1;
-      3'b010 : _zz_io_write_payload = wordBytes_2;
-      3'b011 : _zz_io_write_payload = wordBytes_3;
-      3'b100 : _zz_io_write_payload = wordBytes_4;
-      3'b101 : _zz_io_write_payload = wordBytes_5;
-      3'b110 : _zz_io_write_payload = wordBytes_6;
-      default : _zz_io_write_payload = wordBytes_7;
+      4'b0000 : _zz_io_write_payload = wordByteVec_0;
+      4'b0001 : _zz_io_write_payload = wordByteVec_1;
+      4'b0010 : _zz_io_write_payload = wordByteVec_2;
+      4'b0011 : _zz_io_write_payload = wordByteVec_3;
+      4'b0100 : _zz_io_write_payload = wordByteVec_4;
+      4'b0101 : _zz_io_write_payload = wordByteVec_5;
+      4'b0110 : _zz_io_write_payload = wordByteVec_6;
+      4'b0111 : _zz_io_write_payload = wordByteVec_7;
+      4'b1000 : _zz_io_write_payload = wordByteVec_8;
+      4'b1001 : _zz_io_write_payload = wordByteVec_9;
+      4'b1010 : _zz_io_write_payload = wordByteVec_10;
+      4'b1011 : _zz_io_write_payload = wordByteVec_11;
+      4'b1100 : _zz_io_write_payload = wordByteVec_12;
+      4'b1101 : _zz_io_write_payload = wordByteVec_13;
+      4'b1110 : _zz_io_write_payload = wordByteVec_14;
+      default : _zz_io_write_payload = wordByteVec_15;
     endcase
   end
 
@@ -410,10 +445,12 @@ module Ddr3UartBridge (
   `endif
 
   assign io_uart_txp = tx_io_txd;
-  assign bStrideWords = (bRowStride ? 27'h0000100 : _zz_bStrideWords);
-  assign benchWord = {{{{{16'ha55a,bBurstIdx},beatCnt},16'hcafe},(bBurstIdx ^ beatCnt)},(~ beatCnt)};
-  assign when_Ddr3UartDemoTop_l76 = ((state == S_1_B_WR_CMD) || (state == S_1_B_WR_W));
-  assign when_Ddr3UartDemoTop_l79 = ((state == S_1_B_RD_CMD) || (state == S_1_B_RD_R));
+  assign bStrideWords = (bRowStride ? 27'h0000080 : _zz_bStrideWords);
+  assign _zz_benchWord = (bBurstIdx ^ 8'h5a);
+  assign _zz_benchWord_1 = (~ beatCnt);
+  assign benchWord = {{{{{{_zz_benchWord_2,_zz_benchWord_3},beatCnt},16'hcafe},(bBurstIdx ^ beatCnt)},(~ beatCnt)},{{{{{_zz_benchWord_4,_zz_benchWord_5},_zz_benchWord_1},16'hcafe},(_zz_benchWord ^ _zz_benchWord_1)},(~ _zz_benchWord_1)}};
+  assign when_Ddr3UartDemoTop_l86 = ((state == S_1_B_WR_CMD) || (state == S_1_B_WR_W));
+  assign when_Ddr3UartDemoTop_l89 = ((state == S_1_B_RD_CMD) || (state == S_1_B_RD_R));
   assign io_busy = (state != S_1_IDLE);
   assign io_cmd_count = cmdCnt;
   assign inBenchWr = ((state == S_1_B_WR_CMD) || (state == S_1_B_WR_W));
@@ -511,14 +548,22 @@ module Ddr3UartBridge (
     endcase
   end
 
-  assign wordBytes_0 = wordBuf[7 : 0];
-  assign wordBytes_1 = wordBuf[15 : 8];
-  assign wordBytes_2 = wordBuf[23 : 16];
-  assign wordBytes_3 = wordBuf[31 : 24];
-  assign wordBytes_4 = wordBuf[39 : 32];
-  assign wordBytes_5 = wordBuf[47 : 40];
-  assign wordBytes_6 = wordBuf[55 : 48];
-  assign wordBytes_7 = wordBuf[63 : 56];
+  assign wordByteVec_0 = wordBuf[7 : 0];
+  assign wordByteVec_1 = wordBuf[15 : 8];
+  assign wordByteVec_2 = wordBuf[23 : 16];
+  assign wordByteVec_3 = wordBuf[31 : 24];
+  assign wordByteVec_4 = wordBuf[39 : 32];
+  assign wordByteVec_5 = wordBuf[47 : 40];
+  assign wordByteVec_6 = wordBuf[55 : 48];
+  assign wordByteVec_7 = wordBuf[63 : 56];
+  assign wordByteVec_8 = wordBuf[71 : 64];
+  assign wordByteVec_9 = wordBuf[79 : 72];
+  assign wordByteVec_10 = wordBuf[87 : 80];
+  assign wordByteVec_11 = wordBuf[95 : 88];
+  assign wordByteVec_12 = wordBuf[103 : 96];
+  assign wordByteVec_13 = wordBuf[111 : 104];
+  assign wordByteVec_14 = wordBuf[119 : 112];
+  assign wordByteVec_15 = wordBuf[127 : 120];
   assign benchResBytes_0 = (bErr ? 8'h45 : 8'h4b);
   assign benchResBytes_1 = bWrCycles[7 : 0];
   assign benchResBytes_2 = bWrCycles[15 : 8];
@@ -528,32 +573,41 @@ module Ddr3UartBridge (
   assign benchResBytes_6 = bRdCycles[15 : 8];
   assign benchResBytes_7 = bRdCycles[23 : 16];
   assign benchResBytes_8 = bRdCycles[31 : 24];
-  assign benchBaseWordAddr = 27'h0040000;
-  assign when_Ddr3UartDemoTop_l118 = (rx_io_read_payload == 8'h50);
-  assign when_Ddr3UartDemoTop_l121 = ((rx_io_read_payload == 8'h57) || (rx_io_read_payload == 8'h52));
-  assign when_Ddr3UartDemoTop_l126 = (rx_io_read_payload == 8'h42);
-  assign when_Ddr3UartDemoTop_l129 = (rx_io_read_payload == 8'h4d);
+  assign benchBaseWordAddr = 27'h0020000;
+  assign when_Ddr3UartDemoTop_l128 = (rx_io_read_payload == 8'h50);
+  assign when_Ddr3UartDemoTop_l131 = (rx_io_read_payload == 8'h49);
+  assign when_Ddr3UartDemoTop_l134 = ((rx_io_read_payload == 8'h57) || (rx_io_read_payload == 8'h52));
+  assign when_Ddr3UartDemoTop_l139 = (rx_io_read_payload == 8'h42);
+  assign when_Ddr3UartDemoTop_l142 = (rx_io_read_payload == 8'h4d);
   assign tx_io_write_fire = (tx_io_write_valid && tx_io_write_ready);
   assign _zz_state = (isWrite ? S_1_WR_CMD : S_1_RD_CMD);
-  assign when_Ddr3UartDemoTop_l168 = (byteIdx == 4'b0000);
-  assign when_Ddr3UartDemoTop_l168_1 = (byteIdx == 4'b0001);
-  assign when_Ddr3UartDemoTop_l168_2 = (byteIdx == 4'b0010);
-  assign when_Ddr3UartDemoTop_l168_3 = (byteIdx == 4'b0011);
-  assign when_Ddr3UartDemoTop_l168_4 = (byteIdx == 4'b0100);
-  assign when_Ddr3UartDemoTop_l168_5 = (byteIdx == 4'b0101);
-  assign when_Ddr3UartDemoTop_l168_6 = (byteIdx == 4'b0110);
-  assign when_Ddr3UartDemoTop_l168_7 = (byteIdx == 4'b0111);
-  assign when_Ddr3UartDemoTop_l170 = (byteIdx == 4'b0111);
-  assign when_Ddr3UartDemoTop_l180 = (beatCnt == lenM1);
-  assign when_Ddr3UartDemoTop_l212 = (byteIdx == 4'b0111);
-  assign when_Ddr3UartDemoTop_l213 = (beatCnt == lenM1);
-  assign when_Ddr3UartDemoTop_l272 = (beatCnt == bBeatsM1);
-  assign when_Ddr3UartDemoTop_l275 = (bBurstIdx == bBurstsM1);
-  assign when_Ddr3UartDemoTop_l299 = (io_bus_rdata_payload != benchWord);
-  assign when_Ddr3UartDemoTop_l302 = (beatCnt == bBeatsM1);
-  assign when_Ddr3UartDemoTop_l303 = (bBurstIdx == bBurstsM1);
+  assign when_Ddr3UartDemoTop_l181 = (byteIdx == 4'b0000);
+  assign when_Ddr3UartDemoTop_l181_1 = (byteIdx == 4'b0001);
+  assign when_Ddr3UartDemoTop_l181_2 = (byteIdx == 4'b0010);
+  assign when_Ddr3UartDemoTop_l181_3 = (byteIdx == 4'b0011);
+  assign when_Ddr3UartDemoTop_l181_4 = (byteIdx == 4'b0100);
+  assign when_Ddr3UartDemoTop_l181_5 = (byteIdx == 4'b0101);
+  assign when_Ddr3UartDemoTop_l181_6 = (byteIdx == 4'b0110);
+  assign when_Ddr3UartDemoTop_l181_7 = (byteIdx == 4'b0111);
+  assign when_Ddr3UartDemoTop_l181_8 = (byteIdx == 4'b1000);
+  assign when_Ddr3UartDemoTop_l181_9 = (byteIdx == 4'b1001);
+  assign when_Ddr3UartDemoTop_l181_10 = (byteIdx == 4'b1010);
+  assign when_Ddr3UartDemoTop_l181_11 = (byteIdx == 4'b1011);
+  assign when_Ddr3UartDemoTop_l181_12 = (byteIdx == 4'b1100);
+  assign when_Ddr3UartDemoTop_l181_13 = (byteIdx == 4'b1101);
+  assign when_Ddr3UartDemoTop_l181_14 = (byteIdx == 4'b1110);
+  assign when_Ddr3UartDemoTop_l181_15 = (byteIdx == 4'b1111);
+  assign when_Ddr3UartDemoTop_l183 = (byteIdx == 4'b1111);
+  assign when_Ddr3UartDemoTop_l193 = (beatCnt == lenM1);
+  assign when_Ddr3UartDemoTop_l225 = (byteIdx == 4'b1111);
+  assign when_Ddr3UartDemoTop_l226 = (beatCnt == lenM1);
+  assign when_Ddr3UartDemoTop_l285 = (beatCnt == bBeatsM1);
+  assign when_Ddr3UartDemoTop_l288 = (bBurstIdx == bBurstsM1);
+  assign when_Ddr3UartDemoTop_l312 = (io_bus_rdata_payload != benchWord);
+  assign when_Ddr3UartDemoTop_l315 = (beatCnt == bBeatsM1);
+  assign when_Ddr3UartDemoTop_l316 = (bBurstIdx == bBurstsM1);
   assign _zz_state_1 = (bMixed ? S_1_B_WR_CMD : S_1_B_RD_CMD);
-  assign when_Ddr3UartDemoTop_l321 = (byteIdx == 4'b1000);
+  assign when_Ddr3UartDemoTop_l334 = (byteIdx == 4'b1000);
   always @(posedge io_clkoutd or posedge _zz_1) begin
     if(_zz_1) begin
       state <= S_1_IDLE;
@@ -563,7 +617,7 @@ module Ddr3UartBridge (
       hdrIdx <= 3'b000;
       beatCnt <= 8'h0;
       byteIdx <= 4'b0000;
-      wordBuf <= 64'h0;
+      wordBuf <= 128'h0;
       txByte <= 8'h0;
       cmdCnt <= 4'b0000;
       bBurstsM1 <= 8'h0;
@@ -577,33 +631,38 @@ module Ddr3UartBridge (
       bErr <= 1'b0;
       rawByteAddr <= 32'h0;
     end else begin
-      if(when_Ddr3UartDemoTop_l76) begin
+      if(when_Ddr3UartDemoTop_l86) begin
         bWrCycles <= (bWrCycles + 32'h00000001);
       end
-      if(when_Ddr3UartDemoTop_l79) begin
+      if(when_Ddr3UartDemoTop_l89) begin
         bRdCycles <= (bRdCycles + 32'h00000001);
       end
       case(state)
         S_1_IDLE : begin
           if(rx_io_read_valid) begin
-            if(when_Ddr3UartDemoTop_l118) begin
+            if(when_Ddr3UartDemoTop_l128) begin
               txByte <= (io_init_done ? 8'h21 : 8'h3f);
               state <= S_1_SEND_PING;
             end else begin
-              if(when_Ddr3UartDemoTop_l121) begin
-                isWrite <= (rx_io_read_payload == 8'h57);
-                hdrIdx <= 3'b000;
-                cmdCnt <= (cmdCnt + 4'b0001);
-                state <= S_1_RX_HDR;
+              if(when_Ddr3UartDemoTop_l131) begin
+                txByte <= 8'h10;
+                state <= S_1_SEND_PING;
               end else begin
-                if(when_Ddr3UartDemoTop_l126) begin
+                if(when_Ddr3UartDemoTop_l134) begin
+                  isWrite <= (rx_io_read_payload == 8'h57);
+                  hdrIdx <= 3'b000;
                   cmdCnt <= (cmdCnt + 4'b0001);
-                  state <= S_1_B_RX_LEN;
+                  state <= S_1_RX_HDR;
                 end else begin
-                  if(when_Ddr3UartDemoTop_l129) begin
+                  if(when_Ddr3UartDemoTop_l139) begin
                     cmdCnt <= (cmdCnt + 4'b0001);
-                    bHdrIdx <= 2'b00;
-                    state <= S_1_M_RX_HDR;
+                    state <= S_1_B_RX_LEN;
+                  end else begin
+                    if(when_Ddr3UartDemoTop_l142) begin
+                      cmdCnt <= (cmdCnt + 4'b0001);
+                      bHdrIdx <= 2'b00;
+                      state <= S_1_M_RX_HDR;
+                    end
                   end
                 end
               end
@@ -650,31 +709,55 @@ module Ddr3UartBridge (
         end
         S_1_WR_RX_WORD : begin
           if(rx_io_read_valid) begin
-            if(when_Ddr3UartDemoTop_l168) begin
+            if(when_Ddr3UartDemoTop_l181) begin
               wordBuf[7 : 0] <= rx_io_read_payload;
             end
-            if(when_Ddr3UartDemoTop_l168_1) begin
+            if(when_Ddr3UartDemoTop_l181_1) begin
               wordBuf[15 : 8] <= rx_io_read_payload;
             end
-            if(when_Ddr3UartDemoTop_l168_2) begin
+            if(when_Ddr3UartDemoTop_l181_2) begin
               wordBuf[23 : 16] <= rx_io_read_payload;
             end
-            if(when_Ddr3UartDemoTop_l168_3) begin
+            if(when_Ddr3UartDemoTop_l181_3) begin
               wordBuf[31 : 24] <= rx_io_read_payload;
             end
-            if(when_Ddr3UartDemoTop_l168_4) begin
+            if(when_Ddr3UartDemoTop_l181_4) begin
               wordBuf[39 : 32] <= rx_io_read_payload;
             end
-            if(when_Ddr3UartDemoTop_l168_5) begin
+            if(when_Ddr3UartDemoTop_l181_5) begin
               wordBuf[47 : 40] <= rx_io_read_payload;
             end
-            if(when_Ddr3UartDemoTop_l168_6) begin
+            if(when_Ddr3UartDemoTop_l181_6) begin
               wordBuf[55 : 48] <= rx_io_read_payload;
             end
-            if(when_Ddr3UartDemoTop_l168_7) begin
+            if(when_Ddr3UartDemoTop_l181_7) begin
               wordBuf[63 : 56] <= rx_io_read_payload;
             end
-            if(when_Ddr3UartDemoTop_l170) begin
+            if(when_Ddr3UartDemoTop_l181_8) begin
+              wordBuf[71 : 64] <= rx_io_read_payload;
+            end
+            if(when_Ddr3UartDemoTop_l181_9) begin
+              wordBuf[79 : 72] <= rx_io_read_payload;
+            end
+            if(when_Ddr3UartDemoTop_l181_10) begin
+              wordBuf[87 : 80] <= rx_io_read_payload;
+            end
+            if(when_Ddr3UartDemoTop_l181_11) begin
+              wordBuf[95 : 88] <= rx_io_read_payload;
+            end
+            if(when_Ddr3UartDemoTop_l181_12) begin
+              wordBuf[103 : 96] <= rx_io_read_payload;
+            end
+            if(when_Ddr3UartDemoTop_l181_13) begin
+              wordBuf[111 : 104] <= rx_io_read_payload;
+            end
+            if(when_Ddr3UartDemoTop_l181_14) begin
+              wordBuf[119 : 112] <= rx_io_read_payload;
+            end
+            if(when_Ddr3UartDemoTop_l181_15) begin
+              wordBuf[127 : 120] <= rx_io_read_payload;
+            end
+            if(when_Ddr3UartDemoTop_l183) begin
               state <= S_1_WR_SEND_WORD;
             end else begin
               byteIdx <= (byteIdx + 4'b0001);
@@ -683,7 +766,7 @@ module Ddr3UartBridge (
         end
         S_1_WR_SEND_WORD : begin
           if(io_bus_wdata_ready) begin
-            if(when_Ddr3UartDemoTop_l180) begin
+            if(when_Ddr3UartDemoTop_l193) begin
               txByte <= 8'h4b;
               state <= S_1_WR_ACK;
             end else begin
@@ -712,8 +795,8 @@ module Ddr3UartBridge (
         end
         S_1_RD_TX_WORD : begin
           if(tx_io_write_fire) begin
-            if(when_Ddr3UartDemoTop_l212) begin
-              if(when_Ddr3UartDemoTop_l213) begin
+            if(when_Ddr3UartDemoTop_l225) begin
+              if(when_Ddr3UartDemoTop_l226) begin
                 state <= S_1_IDLE;
               end else begin
                 beatCnt <= (beatCnt + 8'h01);
@@ -727,7 +810,7 @@ module Ddr3UartBridge (
         S_1_B_RX_LEN : begin
           if(rx_io_read_valid) begin
             bBurstsM1 <= rx_io_read_payload;
-            bBeatsM1 <= 8'hff;
+            bBeatsM1 <= 8'h7f;
             bMixed <= 1'b0;
             bRowStride <= 1'b0;
             bBurstIdx <= 8'h0;
@@ -773,11 +856,11 @@ module Ddr3UartBridge (
         end
         S_1_B_WR_W : begin
           if(io_bus_wdata_ready) begin
-            if(when_Ddr3UartDemoTop_l272) begin
+            if(when_Ddr3UartDemoTop_l285) begin
               if(bMixed) begin
                 state <= S_1_B_RD_CMD;
               end else begin
-                if(when_Ddr3UartDemoTop_l275) begin
+                if(when_Ddr3UartDemoTop_l288) begin
                   bBurstIdx <= 8'h0;
                   wordAddr <= benchBaseWordAddr;
                   state <= S_1_B_RD_CMD;
@@ -800,11 +883,11 @@ module Ddr3UartBridge (
         end
         S_1_B_RD_R : begin
           if(io_bus_rdata_valid) begin
-            if(when_Ddr3UartDemoTop_l299) begin
+            if(when_Ddr3UartDemoTop_l312) begin
               bErr <= 1'b1;
             end
-            if(when_Ddr3UartDemoTop_l302) begin
-              if(when_Ddr3UartDemoTop_l303) begin
+            if(when_Ddr3UartDemoTop_l315) begin
+              if(when_Ddr3UartDemoTop_l316) begin
                 byteIdx <= 4'b0000;
                 state <= S_1_B_TX_RES;
               end else begin
@@ -819,7 +902,7 @@ module Ddr3UartBridge (
         end
         default : begin
           if(tx_io_write_fire) begin
-            if(when_Ddr3UartDemoTop_l321) begin
+            if(when_Ddr3UartDemoTop_l334) begin
               state <= S_1_IDLE;
             end else begin
               byteIdx <= (byteIdx + 4'b0001);
@@ -859,10 +942,10 @@ module TangPrimer20kDdr3 (
   input  wire [15:0]   io_bus_cmd_payload_count,
   input  wire          io_bus_wdata_valid,
   output wire          io_bus_wdata_ready,
-  input  wire [63:0]   io_bus_wdata_payload,
+  input  wire [127:0]  io_bus_wdata_payload,
   output wire          io_bus_rdata_valid,
   input  wire          io_bus_rdata_ready,
-  output wire [63:0]   io_bus_rdata_payload,
+  output wire [127:0]  io_bus_rdata_payload,
   inout  wire [15:0]   io_pad_DDR3_DQ,
   inout  wire [1:0]    io_pad_DDR3_DQS,
   output wire [1:0]    io_pad_DDR3_DM,
@@ -887,7 +970,7 @@ module TangPrimer20kDdr3 (
   wire                ddr3_io_bus_cmd_ready;
   wire                ddr3_io_bus_wdata_ready;
   wire                ddr3_io_bus_rdata_valid;
-  wire       [63:0]   ddr3_io_bus_rdata_payload;
+  wire       [127:0]  ddr3_io_bus_rdata_payload;
   wire                ddr3_io_busy;
   wire                ddr3_io_init_done;
   wire                ddr3_io_write_level_done;
@@ -926,46 +1009,46 @@ module TangPrimer20kDdr3 (
     .io_lock    (pll_io_lock   )  //o
   );
   Ddr3Lite ddr3 (
-    .io_pclk                  (pll_io_clkoutd                 ), //i
-    .io_fclk                  (pll_io_clkout                  ), //i
-    .io_ck                    (pll_io_clkoutp                 ), //i
-    .io_resetn                (globalResetn                   ), //i
-    .io_bus_cmd_valid         (io_bus_cmd_valid               ), //i
-    .io_bus_cmd_ready         (ddr3_io_bus_cmd_ready          ), //o
-    .io_bus_cmd_payload_write (io_bus_cmd_payload_write       ), //i
-    .io_bus_cmd_payload_addr  (io_bus_cmd_payload_addr[26:0]  ), //i
-    .io_bus_cmd_payload_count (io_bus_cmd_payload_count[15:0] ), //i
-    .io_bus_wdata_valid       (io_bus_wdata_valid             ), //i
-    .io_bus_wdata_ready       (ddr3_io_bus_wdata_ready        ), //o
-    .io_bus_wdata_payload     (io_bus_wdata_payload[63:0]     ), //i
-    .io_bus_rdata_valid       (ddr3_io_bus_rdata_valid        ), //o
-    .io_bus_rdata_ready       (io_bus_rdata_ready             ), //i
-    .io_bus_rdata_payload     (ddr3_io_bus_rdata_payload[63:0]), //o
-    .io_busy                  (ddr3_io_busy                   ), //o
-    .io_init_done             (ddr3_io_init_done              ), //o
-    .io_write_level_done      (ddr3_io_write_level_done       ), //o
-    .io_read_calib_done       (ddr3_io_read_calib_done        ), //o
-    .io_wstep                 (ddr3_io_wstep[7:0]             ), //o
-    .io_rclkpos               (ddr3_io_rclkpos[1:0]           ), //o
-    .io_rclksel               (ddr3_io_rclksel[2:0]           ), //o
-    .io_best_rot              (ddr3_io_best_rot[2:0]          ), //o
-    .io_best_score            (ddr3_io_best_score[3:0]        ), //o
-    .io_dbg_state             (ddr3_io_dbg_state[3:0]         ), //o
-    .io_dbg_cal               (ddr3_io_dbg_cal[31:0]          ), //o
-    .io_dbg_wsweep            (ddr3_io_dbg_wsweep[159:0]      ), //o
-    .io_pad_DDR3_DQ           (io_pad_DDR3_DQ                 ), //~
-    .io_pad_DDR3_DQS          (io_pad_DDR3_DQS                ), //~
-    .io_pad_DDR3_DM           (ddr3_io_pad_DDR3_DM[1:0]       ), //o
-    .io_pad_DDR3_A            (ddr3_io_pad_DDR3_A[13:0]       ), //o
-    .io_pad_DDR3_BA           (ddr3_io_pad_DDR3_BA[2:0]       ), //o
-    .io_pad_DDR3_nRAS         (ddr3_io_pad_DDR3_nRAS          ), //o
-    .io_pad_DDR3_nCAS         (ddr3_io_pad_DDR3_nCAS          ), //o
-    .io_pad_DDR3_nWE          (ddr3_io_pad_DDR3_nWE           ), //o
-    .io_pad_DDR3_nCS          (ddr3_io_pad_DDR3_nCS           ), //o
-    .io_pad_DDR3_CK           (ddr3_io_pad_DDR3_CK            ), //o
-    .io_pad_DDR3_CKE          (ddr3_io_pad_DDR3_CKE           ), //o
-    .io_pad_DDR3_nRESET       (ddr3_io_pad_DDR3_nRESET        ), //o
-    .io_pad_DDR3_ODT          (ddr3_io_pad_DDR3_ODT           )  //o
+    .io_pclk                  (pll_io_clkoutd                  ), //i
+    .io_fclk                  (pll_io_clkout                   ), //i
+    .io_ck                    (pll_io_clkoutp                  ), //i
+    .io_resetn                (globalResetn                    ), //i
+    .io_bus_cmd_valid         (io_bus_cmd_valid                ), //i
+    .io_bus_cmd_ready         (ddr3_io_bus_cmd_ready           ), //o
+    .io_bus_cmd_payload_write (io_bus_cmd_payload_write        ), //i
+    .io_bus_cmd_payload_addr  (io_bus_cmd_payload_addr[26:0]   ), //i
+    .io_bus_cmd_payload_count (io_bus_cmd_payload_count[15:0]  ), //i
+    .io_bus_wdata_valid       (io_bus_wdata_valid              ), //i
+    .io_bus_wdata_ready       (ddr3_io_bus_wdata_ready         ), //o
+    .io_bus_wdata_payload     (io_bus_wdata_payload[127:0]     ), //i
+    .io_bus_rdata_valid       (ddr3_io_bus_rdata_valid         ), //o
+    .io_bus_rdata_ready       (io_bus_rdata_ready              ), //i
+    .io_bus_rdata_payload     (ddr3_io_bus_rdata_payload[127:0]), //o
+    .io_busy                  (ddr3_io_busy                    ), //o
+    .io_init_done             (ddr3_io_init_done               ), //o
+    .io_write_level_done      (ddr3_io_write_level_done        ), //o
+    .io_read_calib_done       (ddr3_io_read_calib_done         ), //o
+    .io_wstep                 (ddr3_io_wstep[7:0]              ), //o
+    .io_rclkpos               (ddr3_io_rclkpos[1:0]            ), //o
+    .io_rclksel               (ddr3_io_rclksel[2:0]            ), //o
+    .io_best_rot              (ddr3_io_best_rot[2:0]           ), //o
+    .io_best_score            (ddr3_io_best_score[3:0]         ), //o
+    .io_dbg_state             (ddr3_io_dbg_state[3:0]          ), //o
+    .io_dbg_cal               (ddr3_io_dbg_cal[31:0]           ), //o
+    .io_dbg_wsweep            (ddr3_io_dbg_wsweep[159:0]       ), //o
+    .io_pad_DDR3_DQ           (io_pad_DDR3_DQ                  ), //~
+    .io_pad_DDR3_DQS          (io_pad_DDR3_DQS                 ), //~
+    .io_pad_DDR3_DM           (ddr3_io_pad_DDR3_DM[1:0]        ), //o
+    .io_pad_DDR3_A            (ddr3_io_pad_DDR3_A[13:0]        ), //o
+    .io_pad_DDR3_BA           (ddr3_io_pad_DDR3_BA[2:0]        ), //o
+    .io_pad_DDR3_nRAS         (ddr3_io_pad_DDR3_nRAS           ), //o
+    .io_pad_DDR3_nCAS         (ddr3_io_pad_DDR3_nCAS           ), //o
+    .io_pad_DDR3_nWE          (ddr3_io_pad_DDR3_nWE            ), //o
+    .io_pad_DDR3_nCS          (ddr3_io_pad_DDR3_nCS            ), //o
+    .io_pad_DDR3_CK           (ddr3_io_pad_DDR3_CK             ), //o
+    .io_pad_DDR3_CKE          (ddr3_io_pad_DDR3_CKE            ), //o
+    .io_pad_DDR3_nRESET       (ddr3_io_pad_DDR3_nRESET         ), //o
+    .io_pad_DDR3_ODT          (ddr3_io_pad_DDR3_ODT            )  //o
   );
   initial begin
     _zz_when_TangPrimer20kDdr3_l51 = 16'h0;
@@ -1220,10 +1303,10 @@ module Ddr3Lite (
   input  wire [15:0]   io_bus_cmd_payload_count,
   input  wire          io_bus_wdata_valid,
   output wire          io_bus_wdata_ready,
-  input  wire [63:0]   io_bus_wdata_payload,
+  input  wire [127:0]  io_bus_wdata_payload,
   output wire          io_bus_rdata_valid,
   input  wire          io_bus_rdata_ready,
-  output wire [63:0]   io_bus_rdata_payload,
+  output wire [127:0]  io_bus_rdata_payload,
   output wire          io_busy,
   output wire          io_init_done,
   output wire          io_write_level_done,
@@ -1254,7 +1337,7 @@ module Ddr3Lite (
   wire                area_bridge_io_bus_cmd_ready;
   wire                area_bridge_io_bus_wdata_ready;
   wire                area_bridge_io_bus_rdata_valid;
-  wire       [63:0]   area_bridge_io_bus_rdata_payload;
+  wire       [127:0]  area_bridge_io_bus_rdata_payload;
   wire                area_bridge_io_busy;
   wire                area_bridge_io_req_valid;
   wire                area_bridge_io_req_payload_write;
@@ -1296,10 +1379,10 @@ module Ddr3Lite (
     .io_bus_cmd_payload_count (io_bus_cmd_payload_count[15:0]         ), //i
     .io_bus_wdata_valid       (io_bus_wdata_valid                     ), //i
     .io_bus_wdata_ready       (area_bridge_io_bus_wdata_ready         ), //o
-    .io_bus_wdata_payload     (io_bus_wdata_payload[63:0]             ), //i
+    .io_bus_wdata_payload     (io_bus_wdata_payload[127:0]            ), //i
     .io_bus_rdata_valid       (area_bridge_io_bus_rdata_valid         ), //o
     .io_bus_rdata_ready       (io_bus_rdata_ready                     ), //i
-    .io_bus_rdata_payload     (area_bridge_io_bus_rdata_payload[63:0] ), //o
+    .io_bus_rdata_payload     (area_bridge_io_bus_rdata_payload[127:0]), //o
     .io_init_done             (area_ctrl_io_init_done                 ), //i
     .io_busy                  (area_bridge_io_busy                    ), //o
     .io_req_valid             (area_bridge_io_req_valid               ), //o
@@ -1311,7 +1394,7 @@ module Ddr3Lite (
     .io_rsp_valid             (area_ctrl_io_rsp_valid                 ), //i
     .io_rsp_payload_rdata     (area_ctrl_io_rsp_payload_rdata[127:0]  ), //i
     .io_pclk                  (io_pclk                                ), //i
-    ._zz_2                    (_zz_1                                  )  //i
+    ._zz_1                    (_zz_1                                  )  //i
   );
   Ddr3Controller area_ctrl (
     .io_pclk              (io_pclk                                ), //i
@@ -1795,10 +1878,10 @@ module Ddr3BurstBridge (
   input  wire [15:0]   io_bus_cmd_payload_count,
   input  wire          io_bus_wdata_valid,
   output reg           io_bus_wdata_ready,
-  input  wire [63:0]   io_bus_wdata_payload,
+  input  wire [127:0]  io_bus_wdata_payload,
   output wire          io_bus_rdata_valid,
   input  wire          io_bus_rdata_ready,
-  output wire [63:0]   io_bus_rdata_payload,
+  output wire [127:0]  io_bus_rdata_payload,
   input  wire          io_init_done,
   output wire          io_busy,
   output wire          io_req_valid,
@@ -1810,47 +1893,27 @@ module Ddr3BurstBridge (
   input  wire          io_rsp_valid,
   input  wire [127:0]  io_rsp_payload_rdata,
   input  wire          io_pclk,
-  input  wire          _zz_2
+  input  wire          _zz_1
 );
   localparam S_IDLE = 2'd0;
   localparam S_WRITE = 2'd1;
   localparam S_READ = 2'd2;
 
-  reg                 rFifo_io_pop_ready;
-  reg                 distLowLatencyFifo_2_io_push_valid;
-  reg        [0:0]    distLowLatencyFifo_2_io_push_payload_firstBeat;
-  reg        [0:0]    distLowLatencyFifo_2_io_push_payload_lastBeat;
-  reg                 distLowLatencyFifo_2_io_pop_ready;
   wire                rFifo_io_push_ready;
   wire                rFifo_io_pop_valid;
   wire       [127:0]  rFifo_io_pop_payload;
   wire       [4:0]    rFifo_io_occupancy;
-  wire                distLowLatencyFifo_2_io_push_ready;
-  wire                distLowLatencyFifo_2_io_pop_valid;
-  wire       [0:0]    distLowLatencyFifo_2_io_pop_payload_firstBeat;
-  wire       [0:0]    distLowLatencyFifo_2_io_pop_payload_lastBeat;
-  wire       [4:0]    distLowLatencyFifo_2_io_occupancy;
   wire       [4:0]    _zz_rdInFlight;
   wire       [4:0]    _zz_rdInFlight_1;
   wire       [0:0]    _zz_rdInFlight_2;
   wire       [4:0]    _zz_rdInFlight_3;
   wire       [0:0]    _zz_rdInFlight_4;
-  reg        [63:0]   _zz_io_bus_rdata_payload_3;
-  wire       [25:0]   _zz__zz_outReq_payload_addr;
-  wire       [1:0]    _zz__zz_when_Ddr3BurstBridge_l228;
-  wire       [15:0]   _zz__zz_when_Ddr3BurstBridge_l228_1;
-  wire       [1:0]    _zz__zz_when_Ddr3BurstBridge_l228_1_1;
-  wire       [1:0]    _zz_io_push_payload_lastBeat;
-  wire       [1:0]    _zz_io_push_payload_lastBeat_1;
-  wire       [1:0]    _zz_io_push_payload_lastBeat_2;
-  wire       [15:0]   _zz__zz_when_Ddr3BurstBridge_l185;
-  wire       [15:0]   _zz_when_Ddr3BurstBridge_l228_2;
   reg                 outReq_valid;
   wire                outReq_ready;
   reg                 outReq_payload_write;
   reg        [26:0]   outReq_payload_addr;
   reg        [127:0]  outReq_payload_wdata;
-  reg        [15:0]   outReq_payload_wstrb;
+  wire       [15:0]   outReq_payload_wstrb;
   wire                outReq_s2mPipe_valid;
   reg                 outReq_s2mPipe_ready;
   wire                outReq_s2mPipe_payload_write;
@@ -1880,28 +1943,12 @@ module Ddr3BurstBridge (
   wire                rdRetired;
   reg        [1:0]    state;
   reg        [26:0]   _zz_outReq_payload_addr;
-  reg        [15:0]   _zz_when_Ddr3BurstBridge_l185;
-  reg        [0:0]    _zz_when_Ddr3BurstBridge_l185_1;
-  reg                 _zz_when_Ddr3BurstBridge_l179;
-  reg        [63:0]   _zz_outReq_payload_wdata;
-  reg        [63:0]   _zz_outReq_payload_wdata_1;
-  reg        [1:0]    _zz_outReq_payload_wstrb;
-  reg                 _zz_io_bus_rdata_payload;
-  reg        [0:0]    _zz_io_bus_rdata_payload_1;
-  wire       [0:0]    _zz_io_bus_rdata_payload_2;
-  wire                io_bus_rdata_fire;
-  wire                when_Ddr3BurstBridge_l156;
+  reg        [15:0]   _zz_when_Ddr3BurstBridge_l98;
   wire                io_bus_cmd_fire;
-  wire                when_Ddr3BurstBridge_l168;
+  wire                when_Ddr3BurstBridge_l81;
   wire       [1:0]    _zz_state;
-  wire                when_Ddr3BurstBridge_l179;
-  wire                io_bus_wdata_fire;
-  wire       [1:0]    _zz_1;
-  wire                when_Ddr3BurstBridge_l185;
-  wire                when_Ddr3BurstBridge_l205;
-  wire       [1:0]    _zz_when_Ddr3BurstBridge_l228;
-  wire       [1:0]    _zz_when_Ddr3BurstBridge_l228_1;
-  wire                when_Ddr3BurstBridge_l228;
+  wire                when_Ddr3BurstBridge_l98;
+  wire                when_Ddr3BurstBridge_l112;
   `ifndef SYNTHESIS
   reg [39:0] state_string;
   reg [39:0] _zz_state_string;
@@ -1913,46 +1960,17 @@ module Ddr3BurstBridge (
   assign _zz_rdInFlight_1 = {4'd0, _zz_rdInFlight_2};
   assign _zz_rdInFlight_4 = rdRetired;
   assign _zz_rdInFlight_3 = {4'd0, _zz_rdInFlight_4};
-  assign _zz__zz_outReq_payload_addr = (io_bus_cmd_payload_addr >>> 1'd1);
-  assign _zz__zz_when_Ddr3BurstBridge_l228 = {1'd0, _zz_when_Ddr3BurstBridge_l185_1};
-  assign _zz__zz_when_Ddr3BurstBridge_l228_1 = {14'd0, _zz_when_Ddr3BurstBridge_l228};
-  assign _zz__zz_when_Ddr3BurstBridge_l228_1_1 = _zz_when_Ddr3BurstBridge_l185[1:0];
-  assign _zz_io_push_payload_lastBeat = (_zz_io_push_payload_lastBeat_1 - 2'b01);
-  assign _zz_io_push_payload_lastBeat_1 = (_zz_io_push_payload_lastBeat_2 + _zz_when_Ddr3BurstBridge_l228_1);
-  assign _zz_io_push_payload_lastBeat_2 = {1'd0, _zz_when_Ddr3BurstBridge_l185_1};
-  assign _zz__zz_when_Ddr3BurstBridge_l185 = {14'd0, _zz_when_Ddr3BurstBridge_l228_1};
-  assign _zz_when_Ddr3BurstBridge_l228_2 = {14'd0, _zz_when_Ddr3BurstBridge_l228_1};
   DistLowLatencyFifo rFifo (
     .io_push_valid   (io_rsp_valid               ), //i
     .io_push_ready   (rFifo_io_push_ready        ), //o
     .io_push_payload (io_rsp_payload_rdata[127:0]), //i
     .io_pop_valid    (rFifo_io_pop_valid         ), //o
-    .io_pop_ready    (rFifo_io_pop_ready         ), //i
+    .io_pop_ready    (io_bus_rdata_ready         ), //i
     .io_pop_payload  (rFifo_io_pop_payload[127:0]), //o
     .io_occupancy    (rFifo_io_occupancy[4:0]    ), //o
     .io_pclk         (io_pclk                    ), //i
-    ._zz_4           (_zz_2                      )  //i
+    ._zz_4           (_zz_1                      )  //i
   );
-  DistLowLatencyFifo_1 distLowLatencyFifo_2 (
-    .io_push_valid             (distLowLatencyFifo_2_io_push_valid            ), //i
-    .io_push_ready             (distLowLatencyFifo_2_io_push_ready            ), //o
-    .io_push_payload_firstBeat (distLowLatencyFifo_2_io_push_payload_firstBeat), //i
-    .io_push_payload_lastBeat  (distLowLatencyFifo_2_io_push_payload_lastBeat ), //i
-    .io_pop_valid              (distLowLatencyFifo_2_io_pop_valid             ), //o
-    .io_pop_ready              (distLowLatencyFifo_2_io_pop_ready             ), //i
-    .io_pop_payload_firstBeat  (distLowLatencyFifo_2_io_pop_payload_firstBeat ), //o
-    .io_pop_payload_lastBeat   (distLowLatencyFifo_2_io_pop_payload_lastBeat  ), //o
-    .io_occupancy              (distLowLatencyFifo_2_io_occupancy[4:0]        ), //o
-    .io_pclk                   (io_pclk                                       ), //i
-    ._zz_4                     (_zz_2                                         )  //i
-  );
-  always @(*) begin
-    case(_zz_io_bus_rdata_payload_2)
-      1'b0 : _zz_io_bus_rdata_payload_3 = rFifo_io_pop_payload[63 : 0];
-      default : _zz_io_bus_rdata_payload_3 = rFifo_io_pop_payload[127 : 64];
-    endcase
-  end
-
   `ifndef SYNTHESIS
   always @(*) begin
     case(state)
@@ -1999,7 +2017,7 @@ module Ddr3BurstBridge (
   assign io_req_payload_wstrb = outReq_s2mPipe_m2sPipe_payload_wstrb;
   assign outReq_fire = (outReq_valid && outReq_ready);
   assign rdIssued = (outReq_fire && (! outReq_payload_write));
-  assign rdRetired = (rFifo_io_pop_valid && rFifo_io_pop_ready);
+  assign rdRetired = (rFifo_io_pop_valid && io_bus_rdata_ready);
   assign io_busy = (state != S_IDLE);
   assign io_bus_cmd_ready = ((state == S_IDLE) && io_init_done);
   always @(*) begin
@@ -2008,9 +2026,7 @@ module Ddr3BurstBridge (
       S_IDLE : begin
       end
       S_WRITE : begin
-        if(when_Ddr3BurstBridge_l179) begin
-          io_bus_wdata_ready = 1'b1;
-        end
+        io_bus_wdata_ready = outReq_ready;
       end
       default : begin
       end
@@ -2023,12 +2039,10 @@ module Ddr3BurstBridge (
       S_IDLE : begin
       end
       S_WRITE : begin
-        if(!when_Ddr3BurstBridge_l179) begin
-          outReq_valid = 1'b1;
-        end
+        outReq_valid = io_bus_wdata_valid;
       end
       default : begin
-        outReq_valid = ((rdInFlight < 5'h10) && distLowLatencyFifo_2_io_push_ready);
+        outReq_valid = (rdInFlight < 5'h10);
       end
     endcase
   end
@@ -2039,9 +2053,7 @@ module Ddr3BurstBridge (
       S_IDLE : begin
       end
       S_WRITE : begin
-        if(!when_Ddr3BurstBridge_l179) begin
-          outReq_payload_write = 1'b1;
-        end
+        outReq_payload_write = 1'b1;
       end
       default : begin
         outReq_payload_write = 1'b0;
@@ -2055,9 +2067,7 @@ module Ddr3BurstBridge (
       S_IDLE : begin
       end
       S_WRITE : begin
-        if(!when_Ddr3BurstBridge_l179) begin
-          outReq_payload_addr = _zz_outReq_payload_addr;
-        end
+        outReq_payload_addr = _zz_outReq_payload_addr;
       end
       default : begin
         outReq_payload_addr = _zz_outReq_payload_addr;
@@ -2071,123 +2081,29 @@ module Ddr3BurstBridge (
       S_IDLE : begin
       end
       S_WRITE : begin
-        if(!when_Ddr3BurstBridge_l179) begin
-          outReq_payload_wdata = {_zz_outReq_payload_wdata_1,_zz_outReq_payload_wdata};
-        end
+        outReq_payload_wdata = io_bus_wdata_payload;
       end
       default : begin
       end
     endcase
   end
 
-  always @(*) begin
-    outReq_payload_wstrb = 16'hffff;
-    case(state)
-      S_IDLE : begin
-      end
-      S_WRITE : begin
-        if(!when_Ddr3BurstBridge_l179) begin
-          outReq_payload_wstrb[7 : 0] = (_zz_outReq_payload_wstrb[0] ? 8'hff : 8'h0);
-          outReq_payload_wstrb[15 : 8] = (_zz_outReq_payload_wstrb[1] ? 8'hff : 8'h0);
-        end
-      end
-      default : begin
-      end
-    endcase
-  end
-
-  always @(*) begin
-    distLowLatencyFifo_2_io_push_valid = 1'b0;
-    case(state)
-      S_IDLE : begin
-      end
-      S_WRITE : begin
-      end
-      default : begin
-        if(outReq_fire) begin
-          distLowLatencyFifo_2_io_push_valid = 1'b1;
-        end
-      end
-    endcase
-  end
-
-  always @(*) begin
-    distLowLatencyFifo_2_io_push_payload_firstBeat = 1'b0;
-    case(state)
-      S_IDLE : begin
-      end
-      S_WRITE : begin
-      end
-      default : begin
-        if(outReq_fire) begin
-          distLowLatencyFifo_2_io_push_payload_firstBeat = _zz_when_Ddr3BurstBridge_l185_1;
-        end
-      end
-    endcase
-  end
-
-  always @(*) begin
-    distLowLatencyFifo_2_io_push_payload_lastBeat = 1'b0;
-    case(state)
-      S_IDLE : begin
-      end
-      S_WRITE : begin
-      end
-      default : begin
-        if(outReq_fire) begin
-          distLowLatencyFifo_2_io_push_payload_lastBeat = _zz_io_push_payload_lastBeat[0:0];
-        end
-      end
-    endcase
-  end
-
-  assign _zz_io_bus_rdata_payload_2 = (_zz_io_bus_rdata_payload ? _zz_io_bus_rdata_payload_1 : distLowLatencyFifo_2_io_pop_payload_firstBeat);
-  assign io_bus_rdata_valid = (rFifo_io_pop_valid && distLowLatencyFifo_2_io_pop_valid);
-  assign io_bus_rdata_payload = _zz_io_bus_rdata_payload_3;
-  always @(*) begin
-    rFifo_io_pop_ready = 1'b0;
-    if(io_bus_rdata_fire) begin
-      if(when_Ddr3BurstBridge_l156) begin
-        rFifo_io_pop_ready = 1'b1;
-      end
-    end
-  end
-
-  always @(*) begin
-    distLowLatencyFifo_2_io_pop_ready = 1'b0;
-    if(io_bus_rdata_fire) begin
-      if(when_Ddr3BurstBridge_l156) begin
-        distLowLatencyFifo_2_io_pop_ready = 1'b1;
-      end
-    end
-  end
-
-  assign io_bus_rdata_fire = (io_bus_rdata_valid && io_bus_rdata_ready);
-  assign when_Ddr3BurstBridge_l156 = (_zz_io_bus_rdata_payload_2 == distLowLatencyFifo_2_io_pop_payload_lastBeat);
+  assign outReq_payload_wstrb = 16'hffff;
+  assign io_bus_rdata_valid = rFifo_io_pop_valid;
+  assign io_bus_rdata_payload = rFifo_io_pop_payload;
   assign io_bus_cmd_fire = (io_bus_cmd_valid && io_bus_cmd_ready);
-  assign when_Ddr3BurstBridge_l168 = (io_bus_cmd_fire && (io_bus_cmd_payload_count != 16'h0));
+  assign when_Ddr3BurstBridge_l81 = (io_bus_cmd_fire && (io_bus_cmd_payload_count != 16'h0));
   assign _zz_state = (io_bus_cmd_payload_write ? S_WRITE : S_READ);
-  assign when_Ddr3BurstBridge_l179 = (! _zz_when_Ddr3BurstBridge_l179);
-  assign io_bus_wdata_fire = (io_bus_wdata_valid && io_bus_wdata_ready);
-  assign _zz_1 = ({1'd0,1'b1} <<< _zz_when_Ddr3BurstBridge_l185_1);
-  assign when_Ddr3BurstBridge_l185 = ((_zz_when_Ddr3BurstBridge_l185_1 == 1'b1) || (_zz_when_Ddr3BurstBridge_l185 == 16'h0001));
-  assign when_Ddr3BurstBridge_l205 = (_zz_when_Ddr3BurstBridge_l185 == 16'h0);
-  assign _zz_when_Ddr3BurstBridge_l228 = (2'b10 - _zz__zz_when_Ddr3BurstBridge_l228);
-  assign _zz_when_Ddr3BurstBridge_l228_1 = ((_zz_when_Ddr3BurstBridge_l185 < _zz__zz_when_Ddr3BurstBridge_l228_1) ? _zz__zz_when_Ddr3BurstBridge_l228_1_1 : _zz_when_Ddr3BurstBridge_l228);
-  assign when_Ddr3BurstBridge_l228 = (_zz_when_Ddr3BurstBridge_l185 == _zz_when_Ddr3BurstBridge_l228_2);
-  always @(posedge io_pclk or posedge _zz_2) begin
-    if(_zz_2) begin
+  assign when_Ddr3BurstBridge_l98 = (_zz_when_Ddr3BurstBridge_l98 == 16'h0001);
+  assign when_Ddr3BurstBridge_l112 = (_zz_when_Ddr3BurstBridge_l98 == 16'h0001);
+  always @(posedge io_pclk or posedge _zz_1) begin
+    if(_zz_1) begin
       outReq_rValidN <= 1'b1;
       outReq_s2mPipe_rValid <= 1'b0;
       rdInFlight <= 5'h0;
       state <= S_IDLE;
       _zz_outReq_payload_addr <= 27'h0;
-      _zz_when_Ddr3BurstBridge_l185 <= 16'h0;
-      _zz_when_Ddr3BurstBridge_l185_1 <= 1'b0;
-      _zz_when_Ddr3BurstBridge_l179 <= 1'b0;
-      _zz_outReq_payload_wstrb <= 2'b00;
-      _zz_io_bus_rdata_payload <= 1'b0;
-      _zz_io_bus_rdata_payload_1 <= 1'b0;
+      _zz_when_Ddr3BurstBridge_l98 <= 16'h0;
     end else begin
       if(outReq_valid) begin
         outReq_rValidN <= 1'b0;
@@ -2199,54 +2115,28 @@ module Ddr3BurstBridge (
         outReq_s2mPipe_rValid <= outReq_s2mPipe_valid;
       end
       rdInFlight <= (_zz_rdInFlight - _zz_rdInFlight_3);
-      if(io_bus_rdata_fire) begin
-        if(when_Ddr3BurstBridge_l156) begin
-          _zz_io_bus_rdata_payload <= 1'b0;
-        end else begin
-          _zz_io_bus_rdata_payload_1 <= (_zz_io_bus_rdata_payload_2 + 1'b1);
-          _zz_io_bus_rdata_payload <= 1'b1;
-        end
-      end
       case(state)
         S_IDLE : begin
-          if(when_Ddr3BurstBridge_l168) begin
-            _zz_outReq_payload_addr <= {1'd0, _zz__zz_outReq_payload_addr};
-            _zz_when_Ddr3BurstBridge_l185_1 <= io_bus_cmd_payload_addr[0 : 0];
-            _zz_when_Ddr3BurstBridge_l185 <= io_bus_cmd_payload_count;
-            _zz_when_Ddr3BurstBridge_l179 <= 1'b0;
-            _zz_outReq_payload_wstrb <= 2'b00;
+          if(when_Ddr3BurstBridge_l81) begin
+            _zz_outReq_payload_addr <= io_bus_cmd_payload_addr;
+            _zz_when_Ddr3BurstBridge_l98 <= io_bus_cmd_payload_count;
             state <= _zz_state;
           end
         end
         S_WRITE : begin
-          if(when_Ddr3BurstBridge_l179) begin
-            if(io_bus_wdata_fire) begin
-              _zz_outReq_payload_wstrb[_zz_when_Ddr3BurstBridge_l185_1] <= 1'b1;
-              _zz_when_Ddr3BurstBridge_l185 <= (_zz_when_Ddr3BurstBridge_l185 - 16'h0001);
-              if(when_Ddr3BurstBridge_l185) begin
-                _zz_when_Ddr3BurstBridge_l179 <= 1'b1;
-              end else begin
-                _zz_when_Ddr3BurstBridge_l185_1 <= (_zz_when_Ddr3BurstBridge_l185_1 + 1'b1);
-              end
-            end
-          end else begin
-            if(outReq_fire) begin
-              _zz_when_Ddr3BurstBridge_l179 <= 1'b0;
-              _zz_outReq_payload_wstrb <= 2'b00;
-              _zz_when_Ddr3BurstBridge_l185_1 <= 1'b0;
-              _zz_outReq_payload_addr <= (_zz_outReq_payload_addr + 27'h0000001);
-              if(when_Ddr3BurstBridge_l205) begin
-                state <= S_IDLE;
-              end
+          if(outReq_fire) begin
+            _zz_outReq_payload_addr <= (_zz_outReq_payload_addr + 27'h0000001);
+            _zz_when_Ddr3BurstBridge_l98 <= (_zz_when_Ddr3BurstBridge_l98 - 16'h0001);
+            if(when_Ddr3BurstBridge_l98) begin
+              state <= S_IDLE;
             end
           end
         end
         default : begin
           if(outReq_fire) begin
             _zz_outReq_payload_addr <= (_zz_outReq_payload_addr + 27'h0000001);
-            _zz_when_Ddr3BurstBridge_l185_1 <= 1'b0;
-            _zz_when_Ddr3BurstBridge_l185 <= (_zz_when_Ddr3BurstBridge_l185 - _zz__zz_when_Ddr3BurstBridge_l185);
-            if(when_Ddr3BurstBridge_l228) begin
+            _zz_when_Ddr3BurstBridge_l98 <= (_zz_when_Ddr3BurstBridge_l98 - 16'h0001);
+            if(when_Ddr3BurstBridge_l112) begin
               state <= S_IDLE;
             end
           end
@@ -2268,24 +2158,6 @@ module Ddr3BurstBridge (
       outReq_s2mPipe_rData_wdata <= outReq_s2mPipe_payload_wdata;
       outReq_s2mPipe_rData_wstrb <= outReq_s2mPipe_payload_wstrb;
     end
-    case(state)
-      S_IDLE : begin
-      end
-      S_WRITE : begin
-        if(when_Ddr3BurstBridge_l179) begin
-          if(io_bus_wdata_fire) begin
-            if(_zz_1[0]) begin
-              _zz_outReq_payload_wdata <= io_bus_wdata_payload;
-            end
-            if(_zz_1[1]) begin
-              _zz_outReq_payload_wdata_1 <= io_bus_wdata_payload;
-            end
-          end
-        end
-      end
-      default : begin
-      end
-    endcase
   end
 
 
@@ -7872,99 +7744,6 @@ module Ddr3ControllerCore (
           default : begin
           end
         endcase
-      end
-    end
-  end
-
-
-endmodule
-
-module DistLowLatencyFifo_1 (
-  input  wire          io_push_valid,
-  output wire          io_push_ready,
-  input  wire [0:0]    io_push_payload_firstBeat,
-  input  wire [0:0]    io_push_payload_lastBeat,
-  output wire          io_pop_valid,
-  input  wire          io_pop_ready,
-  output wire [0:0]    io_pop_payload_firstBeat,
-  output wire [0:0]    io_pop_payload_lastBeat,
-  output wire [4:0]    io_occupancy,
-  input  wire          io_pclk,
-  input  wire          _zz_4
-);
-
-  wire       [1:0]    ram_spinal_port0;
-  wire       [1:0]    _zz_ram_port;
-  reg                 _zz_1;
-  reg        [3:0]    pushPtr;
-  reg        [3:0]    popPtr;
-  reg                 emptyReg;
-  reg                 fullReg;
-  reg        [4:0]    occupancyReg;
-  wire       [1:0]    _zz_io_pop_payload_firstBeat;
-  wire                pushFire;
-  wire                popFire;
-  wire                when_DistLowLatencyFifo_l44;
-  wire                when_DistLowLatencyFifo_l47;
-  wire                when_DistLowLatencyFifo_l53;
-  wire                when_DistLowLatencyFifo_l50;
-  (* syn_ramstyle = "distributed" , ram_style = "distributed" *) reg [1:0] ram [0:15];
-
-  assign _zz_ram_port = {io_push_payload_lastBeat,io_push_payload_firstBeat};
-  assign ram_spinal_port0 = ram[popPtr];
-  always @(posedge io_pclk) begin
-    if(_zz_1) begin
-      ram[pushPtr] <= _zz_ram_port;
-    end
-  end
-
-  always @(*) begin
-    _zz_1 = 1'b0;
-    if(pushFire) begin
-      _zz_1 = 1'b1;
-    end
-  end
-
-  assign io_push_ready = (! fullReg);
-  assign io_pop_valid = (! emptyReg);
-  assign _zz_io_pop_payload_firstBeat = ram_spinal_port0;
-  assign io_pop_payload_firstBeat = _zz_io_pop_payload_firstBeat[0 : 0];
-  assign io_pop_payload_lastBeat = _zz_io_pop_payload_firstBeat[1 : 1];
-  assign io_occupancy = occupancyReg;
-  assign pushFire = (io_push_valid && io_push_ready);
-  assign popFire = (io_pop_valid && io_pop_ready);
-  assign when_DistLowLatencyFifo_l44 = (pushFire && (! popFire));
-  assign when_DistLowLatencyFifo_l47 = (occupancyReg == 5'h0f);
-  assign when_DistLowLatencyFifo_l53 = (occupancyReg == 5'h01);
-  assign when_DistLowLatencyFifo_l50 = ((! pushFire) && popFire);
-  always @(posedge io_pclk or posedge _zz_4) begin
-    if(_zz_4) begin
-      pushPtr <= 4'b0000;
-      popPtr <= 4'b0000;
-      emptyReg <= 1'b1;
-      fullReg <= 1'b0;
-      occupancyReg <= 5'h0;
-    end else begin
-      if(pushFire) begin
-        pushPtr <= (pushPtr + 4'b0001);
-      end
-      if(popFire) begin
-        popPtr <= (popPtr + 4'b0001);
-      end
-      if(when_DistLowLatencyFifo_l44) begin
-        emptyReg <= 1'b0;
-        occupancyReg <= (occupancyReg + 5'h01);
-        if(when_DistLowLatencyFifo_l47) begin
-          fullReg <= 1'b1;
-        end
-      end else begin
-        if(when_DistLowLatencyFifo_l50) begin
-          fullReg <= 1'b0;
-          occupancyReg <= (occupancyReg - 5'h01);
-          if(when_DistLowLatencyFifo_l53) begin
-            emptyReg <= 1'b1;
-          end
-        end
       end
     end
   end
