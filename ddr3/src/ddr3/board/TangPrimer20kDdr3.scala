@@ -14,7 +14,7 @@ import spinal.lib._
 class TangPrimer20kDdr3(
   val burstConfig: MemBurstConfig = Ddr3Lite.defaultBurstConfig(),
   val config: Ddr3Config = Ddr3Config.tangPrimer20k(),
-  val rdFifoDepth: Int = 16
+  val rdFifoDepth: Int = 32
 ) extends Component {
   val io = new Bundle {
     val sys_clk    = in Bool()
@@ -100,7 +100,7 @@ object TangPrimer20kDdr3 {
     addrBits: Int = 27,
     countBits: Int = 16,
     config: Ddr3Config = Ddr3Config.tangPrimer20k(),
-    rdFifoDepth: Int = 16
+    rdFifoDepth: Int = 32
   ): TangPrimer20kDdr3 = {
     new TangPrimer20kDdr3(
       burstConfig = MemBurstConfig(wordBits, addrBits, countBits),

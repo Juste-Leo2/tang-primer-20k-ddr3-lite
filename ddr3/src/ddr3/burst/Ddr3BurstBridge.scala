@@ -19,7 +19,7 @@ import spinal.lib._
 class Ddr3BurstBridge(
   val burstConfig: MemBurstConfig = MemBurstConfig(),
   val config: Ddr3Config = Ddr3Config(),
-  val rdFifoDepth: Int = 16
+  val rdFifoDepth: Int = 32
 ) extends Component {
   require(isPow2(rdFifoDepth) && rdFifoDepth >= 4, s"rdFifoDepth must be a power of 2 >= 4, got $rdFifoDepth")
   val userW = burstConfig.wordBits

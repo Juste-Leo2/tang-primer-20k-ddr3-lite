@@ -11,7 +11,7 @@ import spinal.lib._
 class Ddr3Lite(
   val burstConfig: MemBurstConfig = MemBurstConfig(),
   val config: Ddr3Config = Ddr3Config(),
-  val rdFifoDepth: Int = 16
+  val rdFifoDepth: Int = 32
 ) extends Component {
   val io = new Bundle {
     val pclk    = in Bool()

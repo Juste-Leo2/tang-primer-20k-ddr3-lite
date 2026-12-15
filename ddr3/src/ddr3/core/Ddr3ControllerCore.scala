@@ -62,7 +62,7 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
 
   // State registers
   val state        = RegInit(Ddr3State.RST_WAIT)
-  val cycle        = Reg(UInt(7 bits)) init(0)
+  val cycle        = Reg(UInt(9 bits)) init(0)
   val tick_counter = Reg(UInt(17 bits)) init(if (config.isSimulation) 1 else 60000)
   val tick         = RegInit(False)
 
@@ -80,7 +80,7 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
 
   val wrStreamOpen  = RegInit(False)
   val wrHavePending = RegInit(False)
-  val wrExtraCnt    = Reg(UInt(6 bits)) init(0)
+  val wrExtraCnt    = Reg(UInt(8 bits)) init(0)
   val wrCooldown    = Reg(UInt(4 bits)) init(0)
   val st1Valid      = RegInit(False)
   val st2Valid      = RegInit(False)
@@ -91,8 +91,8 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
 
   val rdStreamOpen  = RegInit(False)
   val rdHavePending = RegInit(False)
-  val rdExtraCnt    = Reg(UInt(6 bits)) init(0)
-  val rdRspLeft     = Reg(UInt(6 bits)) init(0)
+  val rdExtraCnt    = Reg(UInt(8 bits)) init(0)
+  val rdRspLeft     = Reg(UInt(8 bits)) init(0)
 
   val wlevel_done  = RegInit(False)
   val wlevel_cnt   = Reg(UInt(4 bits)) init(0)
@@ -434,8 +434,8 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
   // Side effect (harmless): the write strobe self-captures write data into
   // the FIFO via DQSIN loopback; the next read's HOLD reset + full double
   // burst overwrite every slot.
-  val rdCyc = rclkpos.asUInt.resize(7) + config.RCD / 4
-  val rotSplit = (bestRot =/= 0).asUInt.resize(7)
+  val rdCyc = rclkpos.asUInt.resize(9) + config.RCD / 4
+  val rotSplit = (bestRot =/= 0).asUInt.resize(9)
   val dqs_read    = if (config.isSimulation) Reg(Bits(4 bits)) init(0) else null
   val dqs_read_lo = if (!config.isSimulation) (RegInit(False) addAttribute("syn_keep", 1) addAttribute("keep", 1)) else null
   val dqs_read_hi = if (!config.isSimulation) (RegInit(False) addAttribute("syn_keep", 1) addAttribute("keep", 1)) else null
@@ -446,7 +446,7 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
       dqs_read := B"4'b1111"
     }
     when(state === Ddr3State.READ &&
-         (cycle >= rdCyc && cycle <= (rdCyc + 3 + rotSplit + rdExtraCnt.resize(7)))) {
+         (cycle >= rdCyc && cycle <= (rdCyc + 3 + rotSplit + rdExtraCnt.resize(9)))) {
       dqs_read := B"4'b1111"
     }
     when(state === Ddr3State.WRITE) {
@@ -461,7 +461,7 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
       dqs_read_hi := True
     }
     when(state === Ddr3State.READ &&
-         (cycle >= rdCyc && cycle <= (rdCyc + 7 + rotSplit + rdExtraCnt.resize(7)) && cycle <= (U(10, 7 bits) + rotSplit + rdExtraCnt.resize(7)))) {
+         (cycle >= rdCyc && cycle <= (rdCyc + 7 + rotSplit + rdExtraCnt.resize(9)) && cycle <= (U(10, 9 bits) + rotSplit + rdExtraCnt.resize(9)))) {
       dqs_read_lo := True
       dqs_read_hi := True
     }
@@ -474,9 +474,9 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
   val inSameRow = (inBank === openBank) && (inRow === openRow)
 
   val canAcceptWrStream = (state === Ddr3State.WRITE) && !trainDone && wrStreamOpen && !refresh_due &&
-                          (wrExtraCnt < 31) && (cycle >= config.RCD / 4) && io.req.write && inSameRow
+                          (wrExtraCnt < 127) && (cycle >= config.RCD / 4) && io.req.write && inSameRow
   val canAcceptRdStream = (state === Ddr3State.READ) && rdStreamOpen && !refresh_due &&
-                          (rdExtraCnt < 31) && (cycle >= config.RCD / 4 + 1) && !io.req.write && inSameRow
+                          (rdExtraCnt < 127) && (cycle >= config.RCD / 4 + 1) && !io.req.write && inSameRow
 
   // Ready to accept user requests in IDLE (no refresh due) or during same-row streaming
   val acceptReq = ((state === Ddr3State.IDLE) && !busy && !refresh_due) || canAcceptWrStream || canAcceptRdStream
@@ -507,7 +507,7 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
       }
     }
     when(!fsmPaused) {
-    cycle := (cycle === 127) ? U(127, 7 bits) | (cycle + 1)
+    cycle := (cycle === 511) ? U(511, 9 bits) | (cycle + 1)
     tick := (tick_counter === 1)
     tick_counter := (tick_counter === 0) ? U(0, 17 bits) | (tick_counter - 1)
 
@@ -1551,9 +1551,9 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
               st2Valid      := False
               st3Valid      := False
               state         := Ddr3State.WRITE
-              cycle         := (isRowHit ? U(config.RCD / 4, 7 bits) | U(1, 7 bits))
+              cycle         := (isRowHit ? U(config.RCD / 4, 9 bits) | U(1, 9 bits))
             } otherwise {
-              enterRead(isRowHit ? U(config.RCD / 4, 7 bits) | U(1, 7 bits))
+              enterRead(isRowHit ? U(config.RCD / 4, 9 bits) | U(1, 9 bits))
             }
           }
         }
@@ -1582,7 +1582,7 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
               state         := Ddr3State.WRITE
               cycle         := 1
             } otherwise {
-              enterRead(U(1, 7 bits))
+              enterRead(U(1, 9 bits))
             }
           } otherwise {
             setCmd(0, CMD_AutoRefresh, B"3'b0", B"0".resized)
@@ -1627,7 +1627,7 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
         val readyCyc     = baseReadyCyc + rotSplit
         val rdDecr = (cycle >= readyCyc) && (rdRspLeft =/= 0)
         data_ready := rdDecr
-        rdRspLeft  := rdRspLeft + rdIncr.asUInt.resize(6) - rdDecr.asUInt.resize(6)
+        rdRspLeft  := rdRspLeft + rdIncr.asUInt.resize(8) - rdDecr.asUInt.resize(8)
 
         when(!rdStreamOpen && !rdHavePending && (rdRspLeft === 0) && !data_ready && (cycle >= readyCyc + 2)) {
           busy  := False
@@ -1659,7 +1659,7 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
         st3Req   := st2Req
 
         when(trainDone) {
-          when(cycle === ((wrMode >= 2) ? U(32 / 4, 7 bits) | U(28 / 4, 7 bits))) {
+          when(cycle === ((wrMode >= 2) ? U(32 / 4, 9 bits) | U(28 / 4, 9 bits))) {
             trainDone := False
             when(needPoison) {
               state := Ddr3State.IDLE
