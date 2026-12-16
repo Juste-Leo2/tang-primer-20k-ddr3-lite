@@ -19,11 +19,11 @@ Measured on Tang Primer 20K (data verified on hardware, 1215 MB/s theoretical ra
 
 | Metric | Gowin IDE | Open-Source (Yosys + nextpnr) |
 | --- | --- | --- |
-| **Sequential 2 KiB WR / RD** (same-row) | **1106.3** / **1010.6 MB/s** (peak 1124.9 / 1049.0) | **1104.8** / **1008.8 MB/s** (peak 1133.1 / 1035.1) |
-| **Sequential 2 KiB Combined** | **1056.3 MB/s** (86.9% bus eff.) | **1054.6 MB/s** (86.8% bus eff.) |
-| **16 B Latency WR / RD** (same-row hit) | 3.1 cyc (41 ns) / 17.5 cyc (231 ns) | 3.1 cyc (40 ns) / 17.5 cyc (231 ns) |
-| **Controller Footprint** (`TangPrimer20kDdr3`) | 2403 LUT, 108 ALU, 1522 REG, 4 BSRAM | 2677 LUT, 441 ALU, 1903 REG, 64 RAM16 |
-| **Max `pclk` Frequency** (target 75.94 MHz) | 80.956 MHz (TNS 0.000) | 89.75 MHz (TNS 0.00 ns) |
+| **Sequential 2 KiB WR / RD** (same-row) | **1104.5** / **1011.0 MB/s** (peak 1133.1 / 1049.0) | **1104.9** / **1010.5 MB/s** (peak 1124.9 / 1049.0) |
+| **Sequential 2 KiB Combined** | **1055.7 MB/s** (86.9% bus eff.) | **1055.6 MB/s** (86.9% bus eff.) |
+| **16 B Latency WR / RD** (same-row hit) | 3.1 cyc (40 ns) / 17.5 cyc (231 ns) | 3.1 cyc (41 ns) / 17.5 cyc (231 ns) |
+| **Controller Footprint** (`TangPrimer20kDdr3`) | 2258 LUT, 111 ALU, 1458 REG, 4 BSRAM | 2347 LUT, 439 ALU, 1826 REG, 64 RAM16 |
+| **Max `pclk` Frequency** (target 75.94 MHz) | 78.416 MHz (TNS 0.000) | 100.29 MHz (TNS 0.00 ns) |
 
 Full benchmarks & resource breakdowns: [Gowin IDE Benchmarks](doc/bench-IDE.md) · [Open-Source Toolchain Benchmarks](doc/bench-oss.md)
 
