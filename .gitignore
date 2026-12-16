@@ -14,7 +14,9 @@ out/
 
 # Gowin EDA & Open-Source flow outputs
 build_eda/
+build_eda_*/
 build_oss/
+build_oss_*/
 impl/
 
 # Simulation artifacts & traces
