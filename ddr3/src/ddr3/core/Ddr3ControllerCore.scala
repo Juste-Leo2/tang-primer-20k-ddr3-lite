@@ -161,8 +161,10 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
   val best0Sel      = Reg(Bits(3 bits)) init(B"3'd0")
   val best0Rot      = Reg(UInt(3 bits)) init(0)
   val bestMode      = Reg(UInt(2 bits)) init(0)
-  val wTry          = Reg(UInt(4 bits)) init(0)
+  val wTry          = Reg(UInt(6 bits)) init(0)
   val wBase         = Reg(Bits(8 bits)) init(0)
+  val wOffMag       = Reg(UInt(6 bits)) init(0)
+  val wOffNeg       = RegInit(False)
   val bestWstep     = Reg(Bits(8 bits)) init(0)
   val bestWCnt      = Reg(UInt(4 bits)) init(0)
   val bestWPos      = Reg(Bits(2 bits)) init(B"2'd0")
@@ -500,6 +502,8 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
               wBase := wstep
             }
             wTry := 0
+            wOffMag := 0
+            wOffNeg := False
             bestWCnt := 0
             bestWstep := wstep
             // Enter IDLE with training=True so training+poison writes execute
@@ -596,6 +600,11 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
                   bestCnt := 0
                   bistRewrite()
                 } otherwise {
+                  val effCnt  = (bestCnt <= best0) ? best0    | bestCnt
+                  val effPos  = (bestCnt <= best0) ? best0Pos | bestPos
+                  val effSel  = (bestCnt <= best0) ? best0Sel | bestSel
+                  val effRot  = (bestCnt <= best0) ? best0Rot | bestRot
+                  val effMode = (bestCnt <= best0) ? bestMode | wrMode
                   when(bestCnt <= best0) {
                     bestCnt := best0
                     bestPos := best0Pos
@@ -607,26 +616,42 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
                     if (config.enableDebug) dbg_missMask := best0Miss
                   }
                   if (!config.isSimulation) {
-                    when(bestCnt < 8 && wTry =/= 15) {
-                      when(wTry === 0 || bestCnt > bestWCnt) {
-                        bestWCnt  := bestCnt
+                    when(effCnt < 8 && ((wTry < 2) || (wOffMag <= 56))) {
+                      when(wTry === 0 || effCnt > bestWCnt) {
+                        bestWCnt  := effCnt
                         bestWstep := wstep
-                        bestWPos  := bestPos
-                        bestWSel  := bestSel
-                        bestWRot  := bestRot
-                        bestWMode := wrMode
+                        bestWPos  := effPos
+                        bestWSel  := effSel
+                        bestWRot  := effRot
+                        bestWMode := effMode
                       }
-                      val nextWTry = (wTry + 1).resize(4)
-                      wTry := nextWTry
-                      val wOffsets = Vec(
-                        S(0, 6 bits),  S(-6, 6 bits),  S(6, 6 bits),  S(-4, 6 bits),
-                        S(4, 6 bits),  S(-8, 6 bits),  S(8, 6 bits),  S(-10, 6 bits),
-                        S(10, 6 bits), S(-12, 6 bits), S(12, 6 bits), S(-16, 6 bits),
-                        S(16, 6 bits), S(-20, 6 bits), S(20, 6 bits), S(24, 6 bits)
-                      )
-                      val wNextRaw = wBase.asUInt.resize(9).asSInt + wOffsets(nextWTry).resize(9)
-                      wstep := Mux(wNextRaw < 0, U(0, 8 bits),
-                               Mux(wNextRaw > 255, U(255, 8 bits), wNextRaw(7 downto 0).asUInt)).asBits
+                      val nextMag = (wOffMag === 4) ? U(8, 6 bits) | (wOffMag + 2)
+                      when(wTry === 0) {
+                        wBase := wstep
+                        wTry := 1
+                        wstep := Mux(wstep.asUInt >= 6, wstep.asUInt - 6, U(0, 8 bits)).asBits
+                      } elsewhen(wTry === 1) {
+                        wTry := 2
+                        val sum6 = wBase.asUInt.resize(9) + 6
+                        wstep := Mux(sum6 > 255, U(255, 8 bits), sum6.resize(8)).asBits
+                        wOffMag := 2
+                        wOffNeg := False
+                      } otherwise {
+                        when(wTry < 63) { wTry := wTry + 1 }
+                        when(!wOffNeg) {
+                          val sumM = wBase.asUInt.resize(9) + wOffMag.resize(9)
+                          wstep := Mux(sumM > 255, U(255, 8 bits), sumM.resize(8)).asBits
+                          when(wBase.asUInt >= wOffMag.resize(8)) {
+                            wOffNeg := True
+                          } otherwise {
+                            wOffMag := nextMag
+                          }
+                        } otherwise {
+                          wstep := (wBase.asUInt - wOffMag.resize(8)).asBits
+                          wOffNeg := False
+                          wOffMag := nextMag
+                        }
+                      }
                       wserRstCnt := 5
                       tryMode := 0
                       wrMode := 0
@@ -639,7 +664,7 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
                       bestRot := 0
                       bistRewrite()
                     } otherwise {
-                      when(bestCnt < bestWCnt) {
+                      when(effCnt < bestWCnt) {
                         bestCnt := bestWCnt
                         wstep   := bestWstep
                         bestPos := bestWPos
@@ -1100,6 +1125,8 @@ class Ddr3ControllerCore(val config: Ddr3Config = Ddr3Config()) extends Componen
     bestMode := 0
     wTry := 0
     wBase := 0
+    wOffMag := 0
+    wOffNeg := False
     bestWstep := 0
     bestWCnt := 0
     bestWPos := B"2'd0"
