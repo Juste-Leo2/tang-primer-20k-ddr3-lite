@@ -13,6 +13,20 @@ Lightweight DDR3 memory subsystem written in **SpinalHDL** for the **Sipeed Tang
   - `wordBits = 256+` (and `Ddr3Config.dqWidth` scaling): ready for multi-chip parallel DRAM setups.
 - **Simple 3-stream `DdrBurstPort`**: `cmd` (`write`, `addr`, `count`), `wdata`, and `rdata` — replacing the 5-channel multi-outstanding AXI4 bridge and `Axi4CC`.
 
+## Hardware Highlights (128-bit @ 75.94 MHz)
+
+Measured on Tang Primer 20K (data verified on hardware, 1215 MB/s theoretical raw DRAM bandwidth):
+
+| Metric | Gowin IDE | Open-Source (Yosys + nextpnr) |
+| --- | --- | --- |
+| **Sequential 2 KiB WR / RD** (same-row) | **1106.3** / **1010.6 MB/s** (peak 1124.9 / 1049.0) | **1104.8** / **1008.8 MB/s** (peak 1133.1 / 1035.1) |
+| **Sequential 2 KiB Combined** | **1056.3 MB/s** (86.9% bus eff.) | **1054.6 MB/s** (86.8% bus eff.) |
+| **16 B Latency WR / RD** (same-row hit) | 3.1 cyc (41 ns) / 17.5 cyc (231 ns) | 3.1 cyc (40 ns) / 17.5 cyc (231 ns) |
+| **Controller Footprint** (`TangPrimer20kDdr3`) | 2403 LUT, 108 ALU, 1522 REG, 4 BSRAM | 2677 LUT, 441 ALU, 1903 REG, 64 RAM16 |
+| **Max `pclk` Frequency** (target 75.94 MHz) | 80.956 MHz (TNS 0.000) | 89.75 MHz (TNS 0.00 ns) |
+
+Full benchmarks & resource breakdowns: [Gowin IDE Benchmarks](doc/bench-IDE.md) · [Open-Source Toolchain Benchmarks](doc/bench-oss.md)
+
 ## Documentation
 
 - [Plug-and-Play Usage (`TangPrimer20kDdr3`)](doc/usage.md)
